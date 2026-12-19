@@ -1,0 +1,1165 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Stakeholder Objection Simulator</title>
+<meta name="claude:search" content="Enterprise SaaS dashboard for pre-reviewing a UI design against engineering, product, and legal objections. Left sidebar, KPI cards for ship-readiness, blockers, and verdict, severity-tagged objection cards with Resolved toggles, a defense cheat-sheet table, and a New Screen Review form with screenshot drag and drop that builds a copyable prompt. Gradient KPI cards, filters, undo toasts, help popover. Light and dark themes, Lucide icons, Stripe and Linear style.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: fixed 240px sidebar (drawer under 960px) beside a column with a sticky header, a four-card KPI row, then the workspace. Light is the default theme; dark is opt-in through the header switch. */
+:root {
+  --canvas: #F4F6FA;
+  --card: #FFFFFF;
+  --card-2: #F8FAFC;
+  --border: #E2E8F0;
+  --fg: #0A2540;
+  --fg-2: #475569;
+  --input-line: #64748B;
+  --accent: #635BFF;
+  --accent-fg: #FFFFFF;
+  --accent-text: #4F46E5;
+  --ring: #635BFF;
+  --bar: #635BFF;
+  --track: #E2E8F0;
+  --zebra: #F8FAFC;
+  --hover: #EEF2F8;
+  --nav-bg: #ECEBFF; --nav-fg: #3F37C9;
+  --shadow: 0 1px 3px rgba(10, 37, 64, .06), 0 1px 2px rgba(10, 37, 64, .04);
+  --shadow-2: 0 6px 16px rgba(10, 37, 64, .09), 0 1px 3px rgba(10, 37, 64, .06);
+  --blocker-bg: #FEE2E2; --blocker-fg: #991B1B; --blocker-bar: #DC2626;
+  --major-bg: #FEF3C7; --major-fg: #92400E; --major-bar: #D97706;
+  --minor-bg: #E2E8F7; --minor-fg: #334E7D; --minor-bar: #64748B;
+  --ok-bg: #D1FAE5; --ok-fg: #065F46; --ok-bar: #059669;
+  --rose-fg: #BE123C; --rose-bg: #FFE4E6;
+  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-num: "Space Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --term-bg: #0B1120; --term-fg: #E2E8F0; --term-bar: #111A2E; --term-ph-bg: rgba(251, 191, 36, .16); --term-ph-fg: #FCD34D;
+}
+:root[data-theme="dark"] {
+  --canvas: #0B1120;
+  --card: #111A2E;
+  --card-2: #0D1526;
+  --border: #334155;
+  --fg: #F8FAFC;
+  --fg-2: #94A3B8;
+  --input-line: #64748B;
+  --accent-text: #A5A0FF;
+  --ring: #8B85FF;
+  --bar: #8B85FF;
+  --track: #1E293B;
+  --zebra: rgba(255, 255, 255, .025);
+  --hover: rgba(255, 255, 255, .05);
+  --nav-bg: rgba(99, 91, 255, .2); --nav-fg: #C7C3FF;
+  --shadow: 0 1px 3px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .06);
+  --shadow-2: 0 8px 20px rgba(0, 0, 0, .45);
+  --blocker-bg: rgba(248, 113, 113, .16); --blocker-fg: #FCA5A5; --blocker-bar: #F87171;
+  --major-bg: rgba(251, 191, 36, .16); --major-fg: #FCD34D; --major-bar: #FBBF24;
+  --minor-bg: rgba(148, 163, 184, .18); --minor-fg: #CBD5E1; --minor-bar: #94A3B8;
+  --ok-bg: rgba(52, 211, 153, .16); --ok-fg: #6EE7B7; --ok-bar: #34D399;
+  --rose-fg: #FDA4AF; --rose-bg: rgba(251, 113, 133, .16);
+  --term-bg: #070C18; --term-bar: #0D1526;
+  color-scheme: dark;
+}
+.p-eng { --p: #2563EB; --p-grad: #2563EB; --p-text: #1D4ED8; --p-tint: #E8F0FE; }
+.p-pm { --p: #7C3AED; --p-grad: #7C3AED; --p-text: #6D28D9; --p-tint: #F1EAFE; }
+.p-legal { --p: #D97706; --p-grad: linear-gradient(90deg, #D97706, #E11D48); --p-text: #9A3412; --p-tint: #FFEDD5; }
+:root[data-theme="dark"] .p-eng { --p-text: #93C5FD; --p-tint: rgba(37, 99, 235, .22); }
+:root[data-theme="dark"] .p-pm { --p-text: #C4B5FD; --p-tint: rgba(124, 58, 237, .24); }
+:root[data-theme="dark"] .p-legal { --p-text: #FDBA74; --p-tint: rgba(217, 119, 6, .22); }
+
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { background: var(--canvas); color: var(--fg); font-family: var(--font-sans); font-size: 14.5px; line-height: 1.55; -webkit-font-smoothing: antialiased; margin: 0; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 40; background: var(--card); }
+h1, h2, h3, p { margin: 0; }
+h1, h2, h3 { letter-spacing: -0.015em; }
+button { font-family: inherit; }
+:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: 0; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+svg { flex: none; }
+
+/* shell */
+.shell { min-height: 100%; }
+.sidebar {
+  position: fixed; top: 0; bottom: 0; left: 0; width: 240px; z-index: 50; background: var(--card); border-right: 1px solid var(--border);
+  display: flex; flex-direction: column; gap: 20px;
+  padding: calc(env(safe-area-inset-top, 0px) + 16px) 12px calc(env(safe-area-inset-bottom, 0px) + 16px);
+}
+.brand { display: flex; align-items: center; gap: 10px; padding: 0 8px; }
+.logo { width: 32px; height: 32px; border-radius: 9px; background: linear-gradient(135deg, #635BFF, #4B3FE0); color: #fff; display: grid; place-items: center; box-shadow: 0 2px 6px rgba(99, 91, 255, .4); }
+.brand b { font-size: 16px; font-weight: 700; letter-spacing: -0.02em; }
+.brand span.sub { display: block; font-size: 12px; color: var(--fg-2); line-height: 1.2; }
+.nav { display: flex; flex-direction: column; gap: 4px; }
+.nav-label { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--fg-2); padding: 0 10px 4px; }
+.nav button { appearance: none; border: 0; background: none; color: var(--fg-2); display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 10px; border-radius: 8px; font-size: 14px; font-weight: 500; text-align: left; cursor: pointer; width: 100%; }
+.nav button:hover { background: var(--hover); color: var(--fg); }
+.nav button[aria-current="page"] { background: var(--nav-bg); color: var(--nav-fg); font-weight: 600; }
+.scenario { margin-top: auto; background: var(--card-2); border: 1px solid var(--border); border-radius: 10px; padding: 12px; appearance: none; text-align: left; color: var(--fg); cursor: pointer; width: 100%; }
+.scenario:hover { box-shadow: var(--shadow-2); }
+.scenario .k { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--fg-2); }
+.scenario .n { font-size: 13px; font-weight: 600; margin: 6px 0 2px; line-height: 1.3; }
+.scenario .id { font-size: 12.5px; color: var(--accent-text); font-weight: 600; }
+.mini { height: 6px; background: var(--track); border-radius: 3px; overflow: hidden; margin: 10px 0 5px; }
+.mini > span { display: block; height: 100%; background: var(--bar); border-radius: 3px; transition: width .3s ease; }
+.scenario .cnt { font-size: 12px; color: var(--fg-2); }
+.scrim { display: none; }
+
+.main { margin-left: 240px; min-width: 0; }
+.hdr { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 30; background: var(--card); border-bottom: 1px solid var(--border); box-shadow: var(--shadow); }
+.hdr-in { display: flex; align-items: center; gap: 12px; min-height: 60px; padding-block: 8px; padding-left: max(24px, env(safe-area-inset-left, 0px)); padding-right: max(24px, env(safe-area-inset-right, 0px)); }
+.crumb { display: flex; align-items: center; gap: 6px; flex: 1 1 auto; min-width: 0; font-size: 14px; color: var(--fg-2); }
+.crumb h1 { font-size: 16px; font-weight: 600; color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.crumb .root { white-space: nowrap; }
+.iconbtn { appearance: none; border: 1px solid var(--border); background: var(--card); color: var(--fg); min-height: 44px; min-width: 44px; padding: 0 12px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; font-weight: 500; cursor: pointer; box-shadow: var(--shadow); }
+.iconbtn:hover { background: var(--hover); }
+.menu-btn { display: none; }
+.tswitch { appearance: none; border: 1px solid var(--border); background: var(--card-2); border-radius: 999px; padding: 3px; display: inline-grid; grid-template-columns: 1fr 1fr; position: relative; cursor: pointer; min-height: 44px; width: 84px; box-shadow: inset 0 1px 2px rgba(10, 37, 64, .06); }
+.tswitch span.thumb { position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc(50% - 3px); border-radius: 999px; background: var(--accent); box-shadow: 0 1px 3px rgba(10, 37, 64, .3); transition: transform .2s ease; }
+.tswitch[aria-checked="true"] span.thumb { transform: translateX(100%); }
+.tswitch .ic { position: relative; z-index: 1; display: grid; place-items: center; color: var(--fg-2); }
+.tswitch .ic.on { color: #fff; }
+
+.page { padding-block: 24px 64px; padding-left: max(24px, env(safe-area-inset-left, 0px)); padding-right: max(24px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 20px; max-width: 1240px; }
+.page > * { min-width: 0; }
+.card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); }
+
+/* KPI row */
+.kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.kpi { padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.kpi-top { display: flex; align-items: center; gap: 10px; }
+.badge-ic { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; flex: none; background: var(--tint, var(--track)); color: var(--tc, var(--fg)); }
+.kpi-label { font-size: 13px; font-weight: 600; color: var(--fg-2); }
+.kpi-val { font-size: 30px; font-weight: 700; letter-spacing: -0.03em; line-height: 1; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.kpi-sub { font-size: 13px; color: var(--fg-2); }
+.kpi.score .row { display: flex; align-items: center; gap: 14px; }
+.ring { position: relative; width: 64px; height: 64px; flex: none; }
+.ring svg { transform: rotate(-90deg); }
+.ring .t { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--font-mono); font-weight: 600; font-size: 14px; font-variant-numeric: tabular-nums; }
+.kpi.rose { --tint: var(--rose-bg); --tc: var(--rose-fg); }
+.kpi.rose .kpi-val { color: var(--rose-fg); }
+.kpi.green { --tint: var(--ok-bg); --tc: var(--ok-fg); }
+.kpi.green .kpi-val { color: var(--ok-fg); }
+.kpi.violet { --tint: var(--nav-bg); --tc: var(--nav-fg); }
+.kpi.amber { --tint: var(--major-bg); --tc: var(--major-fg); }
+.split { display: flex; gap: 18px; }
+.split .c { display: flex; flex-direction: column; gap: 2px; }
+.split .num { font-family: var(--font-mono); font-size: 26px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.split .num.maj { color: var(--major-fg); }
+.split .num.min { color: var(--minor-fg); }
+.split .lab { font-size: 12px; font-weight: 600; color: var(--fg-2); text-transform: uppercase; letter-spacing: .05em; }
+.verdict { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 8px; font-size: 13px; font-weight: 700; letter-spacing: .02em; line-height: 1.2; align-self: flex-start; }
+.verdict.blocker { background: var(--blocker-bg); color: var(--blocker-fg); }
+.verdict.major { background: var(--major-bg); color: var(--major-fg); }
+.verdict.ok { background: var(--ok-bg); color: var(--ok-fg); }
+
+/* pills */
+.pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; padding: 3px 10px 3px 8px; border-radius: 999px; line-height: 1.5; white-space: nowrap; }
+.pill.blocker { background: var(--blocker-bg); color: var(--blocker-fg); }
+.pill.major { background: var(--major-bg); color: var(--major-fg); }
+.pill.minor { background: var(--minor-bg); color: var(--minor-fg); }
+.pill.ok { background: var(--ok-bg); color: var(--ok-fg); }
+
+/* scenario banner */
+.banner { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.banner .cell { padding: 16px 20px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.banner .cell + .cell { border-left: 1px solid var(--border); }
+.cell .k { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--fg-2); }
+.cell .v { font-family: var(--font-mono); font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.cell .v small { font-family: var(--font-sans); font-size: 13px; font-weight: 400; color: var(--fg-2); margin-left: 8px; }
+.meter { height: 8px; background: var(--track); border-radius: 4px; overflow: hidden; margin-top: 6px; }
+.meter > span { display: block; height: 100%; background: #D97706; border-radius: 4px; }
+:root[data-theme="dark"] .meter > span { background: #FBBF24; }
+
+/* persona tabs */
+.ptabs { display: flex; gap: 8px; overflow-x: auto; padding: 2px; scrollbar-width: thin; }
+.ptab { appearance: none; border: 1px solid var(--border); background: var(--card); color: var(--fg-2); display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 500; cursor: pointer; white-space: nowrap; box-shadow: var(--shadow); }
+.ptab:hover { background: var(--hover); color: var(--fg); }
+.ptab[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); font-weight: 600; }
+.ptab .cnt { font-family: var(--font-mono); font-size: 12px; font-weight: 600; min-width: 22px; height: 22px; border-radius: 11px; display: inline-grid; place-items: center; padding: 0 6px; background: var(--track); color: var(--fg); font-variant-numeric: tabular-nums; }
+.ptab[aria-selected="true"] .cnt { background: rgba(255, 255, 255, .22); color: #fff; }
+.ptab .cnt.zero { background: var(--ok-bg); color: var(--ok-fg); }
+.ptab[aria-selected="true"] .cnt.zero { background: #fff; color: #065F46; }
+
+/* persona header */
+.phead { position: relative; overflow: hidden; padding: 18px 20px 16px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.phead::before { content: ""; position: absolute; inset: 0 0 auto; height: 3px; background: var(--p-grad); }
+.phead .badge-ic { --tint: var(--p-tint); --tc: var(--p-text); width: 40px; height: 40px; border-radius: 11px; }
+.phead h2 { font-size: 17px; font-weight: 600; }
+.phead p { color: var(--fg-2); font-size: 14px; max-width: 64ch; }
+.phead .grow { flex: 1 1 260px; min-width: 0; }
+.phead .prog { font-size: 13px; font-weight: 600; color: var(--p-text); background: var(--p-tint); padding: 4px 10px; border-radius: 999px; font-variant-numeric: tabular-nums; }
+
+/* objection cards */
+.list { display: flex; flex-direction: column; gap: 14px; }
+.obj { position: relative; overflow: hidden; padding: 16px 20px 18px 24px; transition: background .25s ease, border-color .25s ease; }
+.obj::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--bar-c, var(--minor-bar)); transition: background .25s ease; }
+.obj.sev-blocker { --bar-c: var(--blocker-bar); }
+.obj.sev-major { --bar-c: var(--major-bar); }
+.obj.sev-minor { --bar-c: var(--minor-bar); }
+.obj.done { background: var(--card-2); --bar-c: var(--ok-bar); }
+.obj.done h3 { color: var(--fg-2); }
+.obj-top { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; }
+.obj-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
+.chip { display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: 12px; font-weight: 500; color: var(--fg); background: var(--card-2); border: 1px solid var(--border); border-radius: 6px; padding: 3px 8px; overflow-wrap: anywhere; }
+.obj.done .chip { background: var(--card); }
+.resolve { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; font-size: 14px; font-weight: 500; user-select: none; }
+.resolve .box { width: 22px; height: 22px; border-radius: 6px; border: 1.5px solid var(--input-line); background: var(--card); display: grid; place-items: center; color: transparent; transition: background .15s, border-color .15s; }
+.resolve input:checked + .box { background: var(--accent); border-color: var(--accent); color: #fff; }
+.resolve input:focus-visible + .box { outline: 2px solid var(--ring); outline-offset: 2px; }
+.obj h3 { font-size: 16px; font-weight: 600; line-height: 1.35; margin-top: 6px; text-wrap: pretty; }
+.obj .why { margin-top: 6px; color: var(--fg-2); max-width: 76ch; }
+.fix { margin-top: 14px; padding: 12px 14px; background: var(--card-2); border: 1px solid var(--border); border-radius: 10px; display: flex; gap: 12px; max-width: 82ch; }
+.fix .badge-ic { --tint: var(--major-bg); --tc: var(--major-fg); width: 28px; height: 28px; border-radius: 8px; }
+.fix .k { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--fg-2); margin-bottom: 2px; }
+.fix p { color: var(--fg); }
+.obj.done .fix { background: var(--card); }
+
+/* cheat-sheet */
+.tbl { overflow: auto; max-height: min(70vh, 680px); }
+table { width: 100%; border-collapse: separate; border-spacing: 0; min-width: 820px; }
+th { position: sticky; top: 0; z-index: 2; text-align: left; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--fg-2); padding: 12px 16px; background: var(--card-2); border-bottom: 1px solid var(--border); }
+td { padding: 14px 16px; vertical-align: top; border-bottom: 1px solid var(--border); font-size: 14px; }
+tbody tr:nth-child(even) td { background: var(--zebra); }
+tbody tr:hover td { background: var(--hover); }
+tbody tr:last-child td { border-bottom: 0; }
+td.q { font-weight: 500; }
+.avatar { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; white-space: nowrap; }
+.avatar .badge-ic { --tint: var(--p-tint); --tc: var(--p-text); width: 28px; height: 28px; border-radius: 50%; }
+
+/* buttons + form */
+.btn { appearance: none; border: 1px solid var(--border); background: var(--card); color: var(--fg); min-height: 44px; padding: 0 16px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; font-weight: 500; cursor: pointer; box-shadow: var(--shadow); }
+.btn:hover { background: var(--hover); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); font-weight: 600; box-shadow: 0 1px 3px rgba(99, 91, 255, .45); }
+.btn.primary:hover { filter: brightness(.93); }
+.btn.ghost { background: transparent; border-color: transparent; box-shadow: none; color: var(--fg-2); }
+.btn.ghost:hover { background: var(--hover); color: var(--fg); }
+.btn.danger { color: var(--blocker-fg); }
+.confirm { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; }
+.foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; color: var(--fg-2); font-size: 13px; }
+
+.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: stretch; }
+.fcard { padding: 22px 24px; min-width: 0; }
+.fcard h2 { font-size: 17px; font-weight: 600; }
+.fcard .lead { color: var(--fg-2); margin: 2px 0 18px; font-size: 14px; }
+.load { appearance: none; background: none; border: 0; color: var(--accent-text); font: 500 14px var(--font-sans); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; min-height: 44px; padding: 0 4px; }
+.field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 18px; }
+.field > label { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; }
+.field > label svg { color: var(--fg-2); }
+.hint { color: var(--fg-2); font-size: 13px; }
+input[type="text"], textarea { font: 400 14.5px/1.5 var(--font-sans); color: var(--fg); background: var(--card); border: 1px solid var(--input-line); border-radius: 10px; padding: 10px 12px; width: 100%; min-height: 44px; }
+textarea { resize: vertical; }
+input[type="text"]:focus, textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px rgba(99, 91, 255, .28); }
+input[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: var(--blocker-bar); box-shadow: 0 0 0 3px var(--blocker-bg); }
+.err { color: var(--blocker-fg); font-size: 13px; font-weight: 600; }
+.note { display: flex; gap: 10px; background: var(--card-2); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; color: var(--fg-2); font-size: 13.5px; }
+.note svg { margin-top: 2px; color: var(--accent-text); }
+.term { background: var(--term-bg); border-radius: 12px; box-shadow: var(--shadow-2); overflow: hidden; border: 1px solid var(--border); position: sticky; top: calc(env(safe-area-inset-top, 0px) + 80px); }
+.term-bar { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: var(--term-bar); border-bottom: 1px solid rgba(148, 163, 184, .18); color: #CBD5E1; font-size: 13px; }
+.dots { display: inline-flex; gap: 6px; }
+.dots i { width: 10px; height: 10px; border-radius: 50%; background: #475569; display: block; }
+.term pre { margin: 0; padding: 16px; font: 400 12.5px/1.7 var(--font-mono); color: var(--term-fg); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 440px; overflow: auto; }
+.term .ph { background: var(--term-ph-bg); color: var(--term-ph-fg); border-radius: 4px; padding: 0 4px; }
+.term .sec { color: #A5B4FC; font-weight: 600; }
+.term-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; padding: 12px 14px; border-top: 1px solid rgba(148, 163, 184, .18); background: var(--term-bar); }
+.term-actions .btn.ghost { color: #CBD5E1; }
+.term-actions .btn.ghost:hover { background: rgba(255, 255, 255, .08); color: #fff; }
+.term-actions .btn.danger { color: #FCA5A5; }
+.term-actions .confirm { color: #E2E8F0; }
+.term-actions .btn:not(.primary):not(.ghost) { background: #1E293B; border-color: #334155; color: #E2E8F0; }
+.msg { padding: 6px 14px 0; background: var(--term-bar); font-size: 13px; font-weight: 600; min-height: 0; }
+.msg:empty { display: none; }
+.msg.good { color: #6EE7B7; }
+.msg.warn { color: #FCD34D; }
+
+.toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 20px); transform: translateX(-50%); z-index: 60; background: #0A2540; color: #F8FAFC; padding: 10px 16px; border-radius: 10px; box-shadow: var(--shadow-2); font-size: 14px; font-weight: 500; display: flex; align-items: center; gap: 8px; max-width: calc(100vw - 32px); border: 1px solid #1E3A5F; }
+:root[data-theme="dark"] .toast { background: #F8FAFC; color: #0A2540; border-color: #E2E8F0; }
+.empty { padding: 28px; text-align: center; color: var(--fg-2); }
+
+/* ---- gradients, decoration, new controls (v4) ---- */
+.kpi { position: relative; overflow: hidden; gap: 0; padding: 0; }
+.kc { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 10px; padding: 16px 18px; min-width: 0; }
+.glayers { position: absolute; inset: 0; pointer-events: none; border-radius: inherit; overflow: hidden; }
+.g { position: absolute; inset: 0; opacity: 0; transition: opacity .5s ease; }
+.g.on { opacity: 1; }
+.g-indigo { background: radial-gradient(110% 90% at 100% 0%, rgba(99, 91, 255, .16), transparent 62%), linear-gradient(135deg, #EEF2FF, #E0E7FF); }
+.g-rose { background: radial-gradient(110% 90% at 100% 0%, rgba(225, 29, 72, .13), transparent 62%), linear-gradient(135deg, #FFF1F2, #FFE4E6); }
+.g-emerald { background: radial-gradient(110% 90% at 100% 0%, rgba(5, 150, 105, .15), transparent 62%), linear-gradient(135deg, #ECFDF5, #D1FAE5); }
+.g-amber { background: radial-gradient(110% 90% at 100% 0%, rgba(217, 119, 6, .14), transparent 62%), linear-gradient(135deg, #FFFBEB, #FEF3C7); }
+.g-mix { background: radial-gradient(90% 90% at 100% 100%, rgba(100, 116, 139, .16), transparent 60%), linear-gradient(135deg, #FFFBEB 0%, #F1F5F9 100%); }
+.g-soft { background: radial-gradient(70% 140% at 100% 0%, rgba(99, 91, 255, .10), transparent 65%), linear-gradient(120deg, #F7F8FF, #FFFFFF 60%); }
+:root[data-theme="dark"] .g-indigo { background: radial-gradient(110% 90% at 100% 0%, rgba(139, 133, 255, .20), transparent 62%), linear-gradient(135deg, #1E1B4B, #172554); }
+:root[data-theme="dark"] .g-rose { background: radial-gradient(110% 90% at 100% 0%, rgba(251, 113, 133, .18), transparent 62%), linear-gradient(135deg, #3B0F1E, #2A1020); }
+:root[data-theme="dark"] .g-emerald { background: radial-gradient(110% 90% at 100% 0%, rgba(52, 211, 153, .16), transparent 62%), linear-gradient(135deg, #052E22, #0B3B2E); }
+:root[data-theme="dark"] .g-amber { background: radial-gradient(110% 90% at 100% 0%, rgba(251, 191, 36, .16), transparent 62%), linear-gradient(135deg, #3A2A0A, #2B2110); }
+:root[data-theme="dark"] .g-mix { background: radial-gradient(90% 90% at 100% 100%, rgba(148, 163, 184, .18), transparent 60%), linear-gradient(135deg, #33270F 0%, #1A2438 100%); }
+:root[data-theme="dark"] .g-soft { background: radial-gradient(70% 140% at 100% 0%, rgba(139, 133, 255, .16), transparent 65%), linear-gradient(120deg, #151D3D, #111A2E 60%); }
+.deco { position: absolute; right: 0; top: 0; color: var(--deco, #4F46E5); opacity: .14; pointer-events: none; z-index: 0;
+  -webkit-mask-image: linear-gradient(to left, #000 10%, transparent 85%); mask-image: linear-gradient(to left, #000 10%, transparent 85%); }
+.kpi.violet { --deco: #4F46E5; }
+.kpi.rose { --deco: #BE123C; }
+.kpi.green { --deco: #047857; }
+.kpi.amber { --deco: #B45309; }
+:root[data-theme="dark"] .kpi.violet { --deco: #A5A0FF; }
+:root[data-theme="dark"] .kpi.rose { --deco: #FDA4AF; }
+:root[data-theme="dark"] .kpi.green { --deco: #6EE7B7; }
+:root[data-theme="dark"] .kpi.amber { --deco: #FCD34D; }
+.kpi .badge-ic { background: rgba(255, 255, 255, .7); box-shadow: inset 0 0 0 1px rgba(10, 37, 64, .06); }
+:root[data-theme="dark"] .kpi .badge-ic { background: rgba(255, 255, 255, .09); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06); }
+.kpi .verdict { background: rgba(255, 255, 255, .75); box-shadow: inset 0 0 0 1px rgba(10, 37, 64, .06); }
+:root[data-theme="dark"] .kpi .verdict { background: rgba(2, 6, 23, .4); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06); }
+.kpi.violet .kpi-val { color: var(--fg); }
+.banner { position: relative; overflow: hidden; }
+.banner .cell { position: relative; z-index: 1; }
+.banner .deco { --deco: #4F46E5; }
+:root[data-theme="dark"] .banner .deco { --deco: #A5A0FF; }
+
+/* context strip in header */
+.ctx { display: flex; align-items: center; gap: 8px; overflow-x: auto; scrollbar-width: none; padding-block: 0 8px; padding-left: max(24px, env(safe-area-inset-left, 0px)); padding-right: max(24px, env(safe-area-inset-right, 0px)); }
+.ctx .lbl { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--fg-2); white-space: nowrap; }
+.ctx .chip { white-space: nowrap; }
+
+/* filters */
+.bar-row { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; }
+.fgroup { display: inline-flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.fpill { appearance: none; border: 1px solid var(--border); background: var(--card); color: var(--fg-2); min-height: 44px; padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 500; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.fpill:hover { background: var(--hover); color: var(--fg); }
+.fpill[aria-pressed="true"] { background: var(--nav-bg); color: var(--nav-fg); border-color: transparent; font-weight: 600; }
+.fpill .n { font-family: var(--font-mono); font-size: 12px; font-variant-numeric: tabular-nums; }
+.btn:disabled { color: var(--fg-2); cursor: not-allowed; box-shadow: none; background: var(--card-2); }
+
+/* help popover */
+.helpwrap { position: relative; }
+.pop { position: absolute; right: 0; top: calc(100% + 10px); width: min(380px, calc(100vw - 32px)); background: var(--card); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow-2); padding: 16px 18px; z-index: 50; }
+.pop h2 { font-size: 15px; font-weight: 600; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
+.pop ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+.pop .tip { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); color: var(--fg-2); font-size: 13px; }
+
+/* form helper + disabled copy */
+.helper { display: flex; align-items: center; gap: 8px; padding: 10px 14px 0; background: var(--term-bar); font-size: 13px; font-weight: 500; color: #FCD34D; }
+.helper.ok { color: #6EE7B7; }
+.btn.primary.is-disabled { background: #475569; border-color: #475569; color: #fff; box-shadow: none; cursor: not-allowed; }
+.btn.primary.is-disabled:hover { filter: none; }
+.term-actions { border-top: 0; padding-top: 10px; }
+
+/* toast with undo */
+.toast-region { position: fixed; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom, 0px) + 20px); display: flex; justify-content: center; z-index: 60; pointer-events: none; padding: 0 16px; }
+.toast { position: static; transform: none; left: auto; bottom: auto; pointer-events: auto; padding: 6px 8px 6px 16px; }
+.toast-btn { appearance: none; border: 0; background: rgba(255, 255, 255, .16); color: inherit; min-height: 44px; padding: 0 14px; border-radius: 8px; font: 600 14px var(--font-sans); display: inline-flex; align-items: center; gap: 6px; cursor: pointer; margin-left: 6px; }
+:root[data-theme="dark"] .toast-btn { background: rgba(10, 37, 64, .1); }
+.toast-btn:focus-visible { outline: 2px solid #8B85FF; outline-offset: 2px; }
+
+
+/* ---- refinements: KPI number type + dark-mode edges ---- */
+.kpi-val, .split .num, .ring .t { font-family: var(--font-num); font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
+.ring .t { font-weight: 600; font-size: 15px; }
+.kpi, .banner { transition: border-color .45s ease; }
+:root[data-theme="dark"] .kpi::after, :root[data-theme="dark"] .banner::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06); pointer-events: none; z-index: 2; }
+:root[data-theme="dark"] .kpi.violet { border-color: rgba(129, 140, 248, .35); }
+:root[data-theme="dark"] .kpi.rose { border-color: rgba(251, 113, 133, .35); }
+:root[data-theme="dark"] .kpi.amber { border-color: rgba(251, 191, 36, .32); }
+:root[data-theme="dark"] .kpi.green { border-color: rgba(52, 211, 153, .35); }
+:root[data-theme="dark"] .term { box-shadow: var(--shadow-2), inset 0 1px 0 rgba(255, 255, 255, .06); }
+:root[data-theme="dark"] .pop { box-shadow: var(--shadow-2), inset 0 1px 0 rgba(255, 255, 255, .06); }
+:root[data-theme="dark"] .sidebar { box-shadow: inset -1px 0 0 rgba(255, 255, 255, .04); }
+
+
+/* ---- new screen review: upload zone, equal-height cards ---- */
+.up { display: flex; flex-direction: column; gap: 10px; margin-bottom: 18px; }
+.up-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.up-head .t { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; }
+.up-head .t svg { color: var(--fg-2); }
+.up-head .opt { font-weight: 400; color: var(--fg-2); font-size: 13px; }
+.up-count { font-family: var(--font-mono); font-size: 12px; font-weight: 600; background: var(--nav-bg); color: var(--nav-fg); padding: 2px 10px; border-radius: 999px; font-variant-numeric: tabular-nums; }
+.dz { display: block; position: relative; cursor: pointer; }
+.dz-body { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; padding: 22px 16px; border: 1.5px dashed var(--input-line); border-radius: 12px; background: var(--card-2); transition: background .15s, border-color .15s, box-shadow .15s; }
+.dz:hover .dz-body { border-color: var(--accent); background: var(--hover); }
+.dz.drag .dz-body { border-color: var(--accent); border-style: solid; background: var(--nav-bg); box-shadow: 0 0 0 4px rgba(99, 91, 255, .24); }
+.dz input:focus-visible + .dz-body { outline: 2px solid var(--ring); outline-offset: 2px; }
+.dz-ic { width: 40px; height: 40px; border-radius: 11px; display: grid; place-items: center; background: var(--nav-bg); color: var(--nav-fg); }
+.dz-title { font-weight: 600; font-size: 14.5px; }
+.dz-title u { color: var(--accent-text); text-underline-offset: 3px; }
+.dz-hint { font-size: 13px; color: var(--fg-2); max-width: 46ch; }
+.shots { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 12px; }
+.shot { position: relative; background: var(--card-2); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; min-width: 0; }
+.shot .im { aspect-ratio: 4 / 3; background: var(--track); display: grid; place-items: center; color: var(--fg-2); overflow: hidden; }
+.shot .im img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.shot .meta { padding: 8px 10px 10px; min-width: 0; }
+.shot .tn { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.shot .ts { font-family: var(--font-mono); font-size: 12px; color: var(--fg-2); font-variant-numeric: tabular-nums; }
+.rm { position: absolute; top: 0; right: 0; width: 44px; height: 44px; display: grid; place-items: center; background: none; border: 0; padding: 0; cursor: pointer; }
+.rm span { width: 26px; height: 26px; border-radius: 50%; background: rgba(10, 37, 64, .85); color: #fff; display: grid; place-items: center; box-shadow: 0 0 0 2px rgba(255, 255, 255, .85); }
+.rm:hover span { background: #B91C1C; }
+.rm:focus-visible { outline: none; }
+.rm:focus-visible span { outline: 2px solid var(--ring); outline-offset: 3px; }
+.up-errs { display: flex; flex-direction: column; gap: 2px; }
+.up-errs:empty { display: none; }
+.attach-note { display: flex; gap: 8px; align-items: flex-start; padding: 12px 14px 0; background: var(--term-bar); font-size: 13px; color: #CBD5E1; }
+.attach-note svg { margin-top: 2px; color: #A5B4FC; }
+
+/* equal-height pair: both cards are flex columns that fill the grid row */
+.fcard { display: flex; flex-direction: column; height: 100%; }
+.fcard .note { margin-top: auto; }
+.term { display: flex; flex-direction: column; height: 100%; position: static; }
+.pre-wrap { flex: 1 1 auto; position: relative; min-height: 340px; }
+.term pre { position: absolute; inset: 0; max-height: none; overflow-y: auto; }
+
+/* ---- responsive: desktop 1024+, tablet 768-1023, mobile <768 ---- */
+@media (max-width: 1023px) {
+  .sidebar { transform: translateX(-100%); visibility: hidden; transition: transform .2s ease, visibility 0s linear .2s; box-shadow: var(--shadow-2); }
+  .sidebar.open { transform: none; visibility: visible; transition: transform .2s ease, visibility 0s; }
+  .scrim.open { display: block; position: fixed; inset: 0; background: rgba(10, 37, 64, .45); z-index: 45; }
+  .main { margin-left: 0; }
+  .menu-btn { display: inline-flex; }
+  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .two { grid-template-columns: minmax(0, 1fr); }
+  .term { position: static; }
+}
+@media (max-width: 767px) {
+  .hdr-in, .page, .ctx { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  .page { padding-top: 16px; }
+  .kpis { grid-template-columns: minmax(0, 1fr); }
+  .banner { grid-template-columns: minmax(0, 1fr); }
+  .banner .cell + .cell { border-left: 0; border-top: 1px solid var(--border); }
+  .crumb .root, .crumb .sep { display: none; }
+  .exp-label, .help-label { display: none; }
+  .fcard { padding: 18px; }
+  .hdr-in { gap: 8px; }
+  .tswitch { width: 76px; }
+  .helpwrap { position: static; }
+  .pop { position: fixed; left: max(16px, env(safe-area-inset-left, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); top: calc(env(safe-area-inset-top, 0px) + 70px); width: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sidebar, .tswitch span.thumb, .mini > span, .obj, .obj::before, .resolve .box, .g { transition: none; }
+}
+
+/* under 1024px the two cards stack, so the preview scrolls inside a fixed height instead of filling the row */
+@media (max-width: 1023px) {
+  .fcard, .term { height: auto; }
+  .pre-wrap { position: static; flex: none; min-height: 0; }
+  .term pre { position: static; max-height: 420px; }
+}
+</style>
+
+<div id="root"><p style="padding:24px;font-family:system-ui,sans-serif">Loading the simulator…</p></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script>window.react = window.React;</script>
+<script src="https://cdn.jsdelivr.net/npm/lucide-react@0.468.0/dist/umd/lucide-react.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/htm@3.1.1/dist/htm.umd.js"></script>
+<script>
+(function () {
+var useState = React.useState, useEffect = React.useEffect, useRef = React.useRef;
+var html = htm.bind(React.createElement);
+var LR = window.LucideReact || {};
+window.__missingIcons = [];
+function pick() {
+  for (var i = 0; i < arguments.length; i++) if (LR[arguments[i]]) return LR[arguments[i]];
+  window.__missingIcons.push(arguments[0]);
+  return LR.Info || function () { return null; };
+}
+var IC = {
+  dash: pick("LayoutDashboard"), newScreen: pick("FilePlus2"), brand: pick("MessageSquareWarning"),
+  eng: pick("Cpu"), engHead: pick("Code2", "CodeXml"), pm: pick("TrendingUp"), pmHead: pick("Target"),
+  legal: pick("ShieldAlert"), legalHead: pick("Scale"), sheet: pick("FileCheck2"),
+  blocker: pick("AlertOctagon", "OctagonAlert"), major: pick("AlertTriangle", "TriangleAlert"), minor: pick("Info"),
+  bulb: pick("Lightbulb"), wrench: pick("Wrench"), check: pick("Check"), copy: pick("Copy"), reset: pick("RotateCcw"),
+  sun: pick("Sun"), moon: pick("Moon"), download: pick("Download"), menu: pick("Menu"), close: pick("X"),
+  gauge: pick("Gauge"), gavel: pick("Gavel"), layers: pick("Layers"), crosshair: pick("Crosshair"),
+  app: pick("AppWindow"), users: pick("Users"), list: pick("LayoutList"), term: pick("Terminal"),
+  shield: pick("ShieldCheck"), octX: pick("OctagonX"), chev: pick("ChevronRight"), file: pick("FileText"),
+  target: pick("Target"), alertCirc: pick("CircleAlert", "AlertCircle"), trash: pick("Trash2"), image: pick("Image", "ImageIcon"), upload: pick("ImagePlus", "UploadCloud"), help: pick("CircleHelp", "HelpCircle"), filter: pick("ListFilter", "Filter"), checkAll: pick("CheckCheck"), undo: pick("Undo2")
+};
+function I(props) {
+  var C = IC[props.n];
+  return html`<${C} size=${props.size || 16} strokeWidth=${props.sw || 2} aria-hidden="true" focusable="false" />`;
+}
+
+/* ---------- data ---------- */
+var PERSONAS = {
+  eng: { name: "VP of Engineering", cls: "p-eng", tab: "eng", head: "engHead", focus: "Feasibility, API behavior, edge cases, and the states the screen doesn't show." },
+  pm: { name: "Group PM", cls: "p-pm", tab: "pm", head: "pmHead", focus: "KPIs, MVP scope, and what the analyst understands at the moment of the click." },
+  legal: { name: "Legal & Compliance", cls: "p-legal", tab: "legal", head: "legalHead", focus: "Audit trail, attestation, authorization, and WCAG 2.2 AA." }
+};
+var ORDER = ["eng", "pm", "legal", "sheet"];
+var SEV = { blocker: { label: "Blocker", icon: "blocker" }, major: { label: "Major", icon: "major" }, minor: { label: "Minor", icon: "minor" } };
+
+var ITEMS = [
+  { id: "eng1", r: "eng", sev: "major", el: "Primary button \u00b7 \u201cConfirm Override\u201d",
+    title: "Confirm Override has no loading, error, or concurrency behavior",
+    why: "Nothing shows a loading, error, or timeout state. With 50+ cases a day per analyst, someone will double-click, or two analysts will open #LN-4829 at once.",
+    fix: "Disable the button and show an inline spinner on submit. Add an optimistic-lock check (version or timestamp) and an error state in the modal: \u201cThis application changed since you opened it. Reload to continue.\u201d Keep the modal open and preserve entered data on failure." },
+  { id: "eng2", r: "eng", sev: "major", el: "Summary card \u00b7 Flagged Rule, AI Confidence 62%",
+    title: "The summary card shows a bare rule and score, with no way to see what triggered the flag",
+    why: "\u201cDebt-to-Income Ratio > 45%\u201d doesn't give the actual ratio, the documents behind it, or why confidence is 62%. The checkbox mentions supporting documents, but none are linked from the modal.",
+    fix: "Show the computed value next to the threshold (DTI 51.2% vs. limit 45%). Add a \u201cView supporting documents\u201d link that opens in a new tab or side panel. Explain the 62% score in a tooltip or help link. Confirm with the ML team that score and rule data come in the same API response so the modal needs no second call." },
+  { id: "eng3", r: "eng", sev: "minor", el: "Dropdown \u00b7 \u201cSelect Override Reason\u201d",
+    title: "Three fixed reasons, no \u201cOther,\u201d and no mapping to downstream workflows",
+    why: "\u201cSystem False Positive\u201d and \u201cException Approved\u201d are different workflows. One should feed model retraining, the other a policy exception queue. A flat list gives downstream systems no clean branch.",
+    fix: "Map each reason to a distinct event type in the audit log. Make the option list configurable per rule type from the backend instead of hardcoding it in the UI." },
+  { id: "pm1", r: "pm", sev: "blocker", el: "Free-text box \u00b7 \u201cComments (Optional)\u201d",
+    title: "Optional comments plus a three-item dropdown trade audit traceability for speed",
+    why: "You'll hit the task-completion-time goal and miss the metric that matters most in a regulated product. Reviewers will find thousands of overrides marked \u201cManual Verification Completed\u201d with nothing behind them.",
+    fix: "Make comments required for \u201cException Approved\u201d and \u201cManual Verification Completed\u201d (about 20 characters minimum) and optional for \u201cSystem False Positive.\u201d Add a one-line prompt in the field: \u201cWhat did you verify, and where?\u201d" },
+  { id: "pm2", r: "pm", sev: "major", el: "Primary button \u00b7 \u201cConfirm Override\u201d",
+    title: "The modal never says what Confirm Override does",
+    why: "Does it approve the loan immediately, route to a second approver, or notify the applicant? Analysts working against an SLA will click through without knowing, and error recovery gets expensive later.",
+    fix: "Add a one-sentence outcome line above the buttons: \u201cThis will mark LN-4829 as approved and notify the underwriting queue.\u201d Add a post-submit toast with an undo window or a link to the audit entry, if policy permits undo." },
+  { id: "pm3", r: "pm", sev: "minor", el: "Buttons \u00b7 solid blue Confirm, text-link Cancel",
+    title: "A routine-looking blue button on a high-stakes action, with Cancel as a text link",
+    why: "A solid blue \u201cConfirm Override\u201d looks like any confirm. Cancel as a text link makes backing out the lowest-priority element on screen.",
+    fix: "Use a distinct label (\u201cOverride and Approve Loan\u201d), keep Cancel as a visible secondary button, and enable the primary button only when the form is valid." },
+  { id: "legal1", r: "legal", sev: "blocker", el: "Checkbox \u00b7 \u201cI confirm I have reviewed supporting documents.\u201d",
+    title: "The checkbox attestation is too vague to carry legal weight",
+    why: "It doesn't name which documents, doesn't tie to the rule being overridden, and can be ticked reflexively. It reads as a rubber stamp.",
+    fix: "Name the scope: \u201cI have reviewed the supporting documents for the DTI flag on #LN-4829 and I am authorized to override it.\u201d Log the checkbox state, timestamp, analyst ID, and document version hashes in the audit entry." },
+  { id: "legal2", r: "legal", sev: "blocker", el: "Modal title \u00b7 \u201cOverride Flagged Rule\u201d (no acting user shown)",
+    title: "No sign of authorization level or segregation of duties",
+    why: "The goal says senior compliance analyst, but the modal never shows who is acting or that their role permits this override. Many lending policies require a second approver above a DTI or confidence threshold.",
+    fix: "Show the acting user and role in the modal header. If policy requires dual approval for this rule, change the primary action to \u201cSubmit for Approval\u201d and send it to a second reviewer. Get Compliance to confirm threshold rules before design sign-off." },
+  { id: "legal3", r: "legal", sev: "major", el: "Cancel text link \u00b7 checkbox \u00b7 dropdown \u00b7 comments",
+    title: "Likely gaps against the WCAG 2.2 AA baseline",
+    why: "A text-link Cancel risks failing the 44\u00d744px target size. The blue primary needs a 4.5:1 label contrast check and a disabled-state style. The checkbox and dropdown need programmatic labels, the modal needs focus trapping and a visible focus ring, and errors on the required comment field can't rely on color alone.",
+    fix: "Make Cancel a bordered button at 44\u00d744 minimum. Specify focus order (title, dropdown, comments, checkbox, Cancel, Confirm), trap focus in the modal, return focus to the trigger on close, and add aria-describedby on the form-level error text. Annotate contrast ratios in the spec." }
+];
+
+var SHEET = [
+  { p: "eng", who: "VP Engineering", q: "What happens if the submit fails or two analysts open the same case?",
+    a: "I'll add a loading state, an inline error with data preserved, and a stale-version message. I need you to confirm whether the API supports optimistic locking.",
+    next: "Design: add states to Figma. Eng: confirm lock/versioning support." },
+  { p: "eng", who: "VP Engineering", q: "Can the modal get the actual DTI value and document links in one call?",
+    a: "The card is a placeholder for that data. The goal is to let the analyst verify without leaving the modal. What's the response shape today?",
+    next: "Design + Eng: align on payload before dev handoff." },
+  { p: "pm", who: "Group PM", q: "Won't required comments slow down analysts working against the SLA?",
+    a: "Only two of the three reasons require it, and the prompt tells them exactly what to write. The time cost is a few seconds, and it protects the audit-traceability metric.",
+    next: "PM: set a baseline and run a timed test with 3\u20135 analysts." },
+  { p: "pm", who: "Group PM", q: "Why add an outcome line? It's more copy.",
+    a: "Analysts do 50+ of these a day. An explicit outcome cuts wrong-click recovery, which feeds the error-recovery rate.",
+    next: "Design: draft copy. PM: confirm the actual downstream behavior." },
+  { p: "legal", who: "Legal & Compliance", q: "Is a single checkbox enough to prove review?",
+    a: "No, so I've made it case-specific and it's logged with user, time, and document versions. If you need stronger evidence, I can add a document-viewed gate.",
+    next: "Compliance: confirm required attestation wording. Eng: log fields." },
+  { p: "legal", who: "Legal & Compliance", q: "Does this need a second approver?",
+    a: "I don't know, and it shouldn't be my call. I've designed the flow so the primary action can switch to \u201cSubmit for Approval\u201d based on rule and threshold.",
+    next: "Compliance: provide threshold policy. Design: build the dual-approval variant." },
+  { p: "legal", who: "Legal & Compliance", q: "Does it meet WCAG 2.2 AA?",
+    a: "Cancel is now a 44\u00d744 button, focus order and trapping are annotated, and contrast values are specced. I'll run an automated and keyboard check before handoff.",
+    next: "Design: annotate a11y spec. QA: run an axe and keyboard pass." }
+];
+
+var EXAMPLE = {
+  name: "Automated Loan Rule Override Modal",
+  goal: "Allow a senior compliance analyst to override a flagged document validation error and force-approve a loan application.",
+  user: "Compliance analyst reviewing 50+ flagged cases per day under strict turnaround SLAs.",
+  elements: [
+    'Modal title: "Override Flagged Rule"',
+    'Summary card: Application ID (#LN-4829), Flagged Rule ("Debt-to-Income Ratio > 45%"), AI Confidence Score ("62%")',
+    'Dropdown: "Select Override Reason" (options: Exception Approved, Manual Verification Completed, System False Positive)',
+    'Free-text box: "Comments (Optional)"',
+    'Checkbox: "I confirm I have reviewed supporting documents."',
+    'Primary button: "Confirm Override" (solid blue)',
+    'Secondary button: "Cancel" (text link)'
+  ].join("\n")
+};
+var EMPTY = { name: "", goal: "", user: "", elements: "" };
+var FIELDS = [
+  { k: "name", label: "Screen Name", icon: "app", ph: "Automated Loan Rule Override Modal", err: "Enter the screen name." },
+  { k: "goal", label: "Goal (one sentence)", icon: "target", ph: "Let a senior analyst force-approve a loan despite a flagged rule", err: "Enter the goal." },
+  { k: "user", label: "Target User", icon: "users", ph: "Compliance analyst reviewing 50+ cases a day under SLA", err: "Enter the target user." },
+  { k: "elements", label: "Visible UI Elements", icon: "list", ph: "Modal title: \"Override Flagged Rule\"\nDropdown: \"Select Override Reason\"\nPrimary button: \"Confirm Override\"", err: "List at least one visible element.", area: true }
+];
+var PH = { name: "[Screen name]", goal: "[Goal in one sentence]", user: "[Target user]", elements: "[Visible UI elements, one per line]" };
+
+/* ---------- helpers ---------- */
+var TICK_KEY = "sos-ticks-v3", FORM_KEY = "sos-form-v3", THEME_KEY = "sos-theme-v3";
+function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+function loadJSON(k, d) { try { var v = lsGet(k); return v ? JSON.parse(v) || d : d; } catch (e) { return d; } }
+function copyText(text, ok, fail) {
+  function fb() {
+    var ta = document.createElement("textarea");
+    ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    var done = false;
+    try { done = document.execCommand("copy"); } catch (e) {}
+    document.body.removeChild(ta);
+    if (done) ok(); else fail();
+  }
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(ok, fb);
+    else fb();
+  } catch (e) { fb(); }
+}
+function bulletLines(text) {
+  return text.split(/\r?\n/).map(function (l) { return l.replace(/^\s*(?:[-*\u2022]\s+)?/, "").trim(); }).filter(Boolean);
+}
+/* each line is a list of {s, ph, sec} parts, so one template yields both the plain text and the highlighted preview */
+function promptLines(f, names) {
+  function v(k) { return f[k] ? { s: f[k] } : { s: PH[k], ph: true }; }
+  var L = [];
+  function t(s, sec) { L.push([{ s: s, sec: sec }]); }
+  function blank() { L.push([]); }
+  t("Role:", true);
+  t("You are a multi-persona Pre-Review Design Board made up of three senior stakeholders:");
+  t("1. VP of Engineering: focused on system feasibility, API latency, edge cases, empty and error states, pagination, and state management complexity.");
+  t("2. Group Product Manager: focused on business KPIs, MVP scope, conversion drop-offs, onboarding friction, and time-to-market tradeoffs.");
+  t("3. Legal & Compliance Lead: focused on data privacy, explicit consent, audit trails, regulated disclaimers, WCAG 2.2 AA accessibility, and dark patterns.");
+  blank();
+  t("Task:", true);
+  t("Simulate a realistic, direct design review of the screen described below.");
+  blank();
+  t("Rules:", true);
+  t("- Start with a 2-sentence Verdict (Approve / Approve with Conditions / Block) and name the #1 risk blocking ship-readiness.");
+  t("- Skip generic praise. Give the objections each stakeholder would actually raise in a live review meeting.");
+  t("- Each stakeholder raises 2 to 3 specific objections tied to visible elements on the screen (labels, layout, missing states, buttons, tables, or copy).");
+  t("- Pair every objection with a Severity (Blocker / Major / Minor) and a Suggested Fix.");
+  t("- End with a Defense Cheat-Sheet table with these columns: Stakeholder | Likely Question | Ready-to-Use Designer Rationale | Ownership / Next Step.");
+  blank();
+  L.push([{ s: "Screen: ", sec: true }, v("name")]);
+  L.push([{ s: "Goal: ", sec: true }, v("goal")]);
+  L.push([{ s: "User: ", sec: true }, v("user")]);
+  blank();
+  t("Visible UI Elements on Screen:", true);
+  var els = bulletLines(f.elements);
+  if (els.length) els.forEach(function (e) { L.push([{ s: "- " + e }]); });
+  else L.push([{ s: "- " }, { s: PH.elements, ph: true }]);
+  if (names && names.length) {
+    blank();
+    t("Attached Screens:", true);
+    names.forEach(function (n) { L.push([{ s: "- " + n }]); });
+  }
+  blank();
+  t("Run the full Engineering, PM, and Legal pre-review simulation.");
+  return L;
+}
+function promptText(f, names) {
+  return promptLines(f, names).map(function (parts) { return parts.map(function (p) { return p.s; }).join(""); }).join("\n");
+}
+
+/* ---------- small components ---------- */
+function ConfirmButton(p) {
+  var st = useState(false), asking = st[0], setAsking = st[1];
+  var ref = useRef(null), was = useRef(false);
+  useEffect(function () {
+    if (was.current && !asking && ref.current) ref.current.focus();
+    was.current = asking;
+  }, [asking]);
+  if (!asking) {
+    return html`<button type="button" ref=${ref} className=${"btn " + (p.cls || "")} onClick=${function () { setAsking(true); }}><${I} n=${p.icon} />${p.label}</button>`;
+  }
+  return html`<span className="confirm">${p.question}
+    <button type="button" className="btn danger" onClick=${function () { setAsking(false); p.onConfirm(); }}>${p.confirmLabel}</button>
+    <button type="button" className="btn" autoFocus=${true} onClick=${function () { setAsking(false); }}>Keep</button></span>`;
+}
+
+function Ring(p) {
+  var r = 26, c = 2 * Math.PI * r, off = c * (1 - p.pct / 100);
+  return html`<div className="ring" role="progressbar" aria-label="Ship-readiness score" aria-valuemin="0" aria-valuemax="100" aria-valuenow=${p.pct} aria-valuetext=${p.pct + " percent"}>
+    <svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true">
+      <circle cx="32" cy="32" r=${r} fill="none" stroke="var(--track)" strokeWidth="7" />
+      <circle cx="32" cy="32" r=${r} fill="none" stroke="var(--bar)" strokeWidth="7" strokeLinecap="round" strokeDasharray=${c} strokeDashoffset=${off} style=${{ transition: "stroke-dashoffset .35s ease" }} />
+    </svg>
+    <div className="t">${p.pct}%</div></div>`;
+}
+
+function Layers(p) {
+  return html`<span className="glayers" aria-hidden="true">${p.keys.map(function (k) {
+    return html`<i key=${k} className=${"g g-" + k + (p.on === k ? " on" : "")}></i>`;
+  })}</span>`;
+}
+function Deco(p) {
+  var id = "pat-" + p.id, body;
+  if (p.kind === "arcs") {
+    body = html`<g fill="none" stroke="currentColor" strokeWidth="1.5"><circle cx="130" cy="56" r="30"></circle><circle cx="130" cy="56" r="54"></circle><circle cx="130" cy="56" r="80"></circle><circle cx="78" cy="100" r="46"></circle></g>`;
+  } else if (p.kind === "dots") {
+    body = html`<defs><pattern id=${id} width="12" height="12" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.6" fill="currentColor"></circle></pattern></defs><rect width="200" height="140" fill=${"url(#" + id + ")"}></rect>`;
+  } else {
+    body = html`<defs><pattern id=${id} width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="14" stroke="currentColor" strokeWidth="1.5"></line></pattern></defs><rect width="200" height="140" fill=${"url(#" + id + ")"}></rect>`;
+  }
+  return html`<svg className="deco" width="200" height="140" viewBox="0 0 200 140" aria-hidden="true" focusable="false">${body}</svg>`;
+}
+
+function Objection(p) {
+  var it = p.it, done = p.done, sev = SEV[it.sev];
+  return html`<article className=${"card obj sev-" + it.sev + (done ? " done" : "")}>
+    <div className="obj-top">
+      <div className="obj-meta">
+        <span className=${"pill " + it.sev}><${I} n=${sev.icon} size=${14} />${sev.label}</span>
+        <span className="chip"><${I} n="crosshair" size=${13} />${it.el}</span>
+        ${done ? html`<span className="pill ok"><${I} n="check" size=${14} />Resolved</span>` : null}
+      </div>
+      <label className="resolve">
+        <input type="checkbox" className="sr" checked=${done} onChange=${function () { p.onToggle(it.id); }} />
+        <span className="box"><${I} n="check" size=${15} sw=${3} /></span>
+        <span>Mark resolved<span className="sr">: ${it.title}</span></span>
+      </label>
+    </div>
+    <h3>${it.title}</h3>
+    <p className="why">${it.why}</p>
+    <div className="fix">
+      <span className="badge-ic"><${I} n=${it.sev === "minor" ? "wrench" : "bulb"} size=${15} /></span>
+      <div><div className="k">Suggested fix</div><p>${it.fix}</p></div>
+    </div>
+  </article>`;
+}
+
+function CheatSheet() {
+  return html`<div className="card tbl" tabIndex="0" role="region" aria-label="Defense cheat-sheet table">
+    <table>
+      <thead><tr><th scope="col">Stakeholder</th><th scope="col">Likely Question</th><th scope="col">Designer Rationale</th><th scope="col">Next Step</th></tr></thead>
+      <tbody>${SHEET.map(function (r, i) {
+        var P = PERSONAS[r.p];
+        return html`<tr key=${i}>
+          <td><span className=${"avatar " + P.cls}><span className="badge-ic"><${I} n=${P.tab} size=${14} /></span>${r.who}</span></td>
+          <td className="q">${r.q}</td><td>${r.a}</td><td>${r.next}</td></tr>`;
+      })}</tbody>
+    </table></div>`;
+}
+
+/* ---------- screen attachments (read locally, never uploaded) ---------- */
+var MAX_SHOTS = 10, MAX_BYTES = 10 * 1024 * 1024;
+var OK_TYPES = { "image/png": 1, "image/jpeg": 1, "image/webp": 1 };
+function isImageFile(f) {
+  if (OK_TYPES[f.type]) return true;
+  return !f.type && /\.(png|jpe?g|webp)$/i.test(f.name);
+}
+function fmtSize(b) { return b < 1048576 ? Math.max(1, Math.round(b / 1024)) + " KB" : (b / 1048576).toFixed(1) + " MB"; }
+function Thumb(p) {
+  var st = useState(false), bad = st[0], setBad = st[1], x = p.x;
+  return html`<li className="shot">
+    <div className="im">${bad ? html`<${I} n="image" size=${26} />` : html`<img src=${x.url} alt=${"Preview of " + x.name} onError=${function () { setBad(true); }} />`}</div>
+    <div className="meta"><div className="tn" title=${x.name}>${x.name}</div><div className="ts">${fmtSize(x.size)}</div></div>
+    <button type="button" className="rm" aria-label=${"Remove " + x.name} onClick=${function () { p.onRemove(x.id); }}><span><${I} n="close" size=${14} sw=${2.5} /></span></button>
+  </li>`;
+}
+
+/* ---------- app ---------- */
+var SHORT = { name: "screen name", goal: "goal", user: "target user", elements: "visible UI elements" };
+function App() {
+  var s;
+  s = useState("dash"); var view = s[0], setView = s[1];
+  s = useState("eng"); var tab = s[0], setTab = s[1];
+  s = useState(function () { return loadJSON(TICK_KEY, {}); }); var ticks = s[0], setTicks = s[1];
+  s = useState(function () { return document.documentElement.getAttribute("data-theme") === "dark"; }); var dark = s[0], setDark = s[1];
+  s = useState(false); var navOpen = s[0], setNavOpen = s[1];
+  s = useState(function () { var o = loadJSON(FORM_KEY, {}); return { name: o.name || "", goal: o.goal || "", user: o.user || "", elements: o.elements || "" }; }); var form = s[0], setForm = s[1];
+  s = useState({}); var touched = s[0], setTouched = s[1];
+  s = useState(false); var attempted = s[0], setAttempted = s[1];
+  s = useState(null); var toast = s[0], setToast = s[1];
+  s = useState(false); var copied = s[0], setCopied = s[1];
+  s = useState(null); var msg = s[0], setMsg = s[1];
+  s = useState("all"); var filter = s[0], setFilter = s[1];
+  s = useState(false); var helpOpen = s[0], setHelpOpen = s[1];
+  s = useState([]); var shots = s[0], setShots = s[1];
+  s = useState([]); var upMsgs = s[0], setUpMsgs = s[1];
+  s = useState(false); var dragging = s[0], setDragging = s[1];
+  var shotsRef = useRef([]), idRef = useRef(0);
+  shotsRef.current = shots;
+  useEffect(function () {
+    return function () { shotsRef.current.forEach(function (x) { try { URL.revokeObjectURL(x.url); } catch (e) {} }); };
+  }, []);
+  useEffect(function () {
+    /* a file dropped outside the zone would make the browser open it and leave the app */
+    function hasFiles(e) { var t = e.dataTransfer && e.dataTransfer.types; return !!t && Array.prototype.indexOf.call(t, "Files") > -1; }
+    function outside(e) { return !(e.target && e.target.closest && e.target.closest(".dz")); }
+    function over(e) { if (hasFiles(e) && outside(e)) { e.preventDefault(); e.dataTransfer.dropEffect = "none"; } }
+    function drop(e) { if (hasFiles(e) && outside(e)) e.preventDefault(); }
+    window.addEventListener("dragover", over); window.addEventListener("drop", drop);
+    return function () { window.removeEventListener("dragover", over); window.removeEventListener("drop", drop); };
+  }, []);
+  useEffect(function () {
+    /* bring the "Attached Screens:" list into view in the preview whenever the set of screens changes */
+    if (!shots.length) return;
+    var pre = document.querySelector(".term pre");
+    if (pre) pre.scrollTop = pre.scrollHeight;
+  }, [shots.length]);
+  var toastTimer = useRef(null), copyTimer = useRef(null), helpRef = useRef(null), helpBtn = useRef(null);
+
+  useEffect(function () { lsSet(TICK_KEY, JSON.stringify(ticks)); }, [ticks]);
+  useEffect(function () { lsSet(FORM_KEY, JSON.stringify(form)); }, [form]);
+  useEffect(function () { document.documentElement.setAttribute("data-theme", dark ? "dark" : "light"); }, [dark]);
+  useEffect(function () {
+    function onKey(e) {
+      if (e.key === "Escape") {
+        setNavOpen(false);
+        setHelpOpen(function (o) { if (o && helpBtn.current) helpBtn.current.focus(); return false; });
+      }
+    }
+    function onDown(e) { if (helpRef.current && !helpRef.current.contains(e.target)) setHelpOpen(false); }
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("mousedown", onDown);
+    return function () { document.removeEventListener("keydown", onKey); document.removeEventListener("mousedown", onDown); };
+  }, []);
+
+  function startTimer(ms) { clearTimeout(toastTimer.current); toastTimer.current = setTimeout(function () { setToast(null); }, ms); }
+  function say(t, undo) { setToast({ t: t, undo: undo || null }); startTimer(undo ? 8000 : 2800); }
+  function runUndo() {
+    if (toast && toast.undo) toast.undo();
+    setToast({ t: "Undone", undo: null }); startTimer(1800);
+  }
+  function toggleTheme() { var n = !dark; setDark(n); lsSet(THEME_KEY, n ? "dark" : "light"); }
+  function toggleTick(id) {
+    var prev = ticks, was = !!ticks[id], n = Object.assign({}, ticks);
+    if (was) delete n[id]; else n[id] = 1;
+    setTicks(n);
+    say(was ? "Marked unresolved" : "Marked resolved", function () { setTicks(prev); });
+  }
+  function markAll(k) {
+    var prev = ticks, n = Object.assign({}, ticks), c = 0;
+    ITEMS.forEach(function (it) { if (it.r === k && !n[it.id]) { n[it.id] = 1; c++; } });
+    if (!c) return;
+    setTicks(n);
+    say("Marked " + c + (c === 1 ? " objection" : " objections") + " resolved", function () { setTicks(prev); });
+  }
+  function resetAll() {
+    var prev = ticks;
+    setTicks({}); setFilter("all");
+    say("All progress reset", function () { setTicks(prev); });
+  }
+  function go(v) { setView(v); setNavOpen(false); try { window.scrollTo(0, 0); } catch (e) {} }
+
+  /* derived review stats */
+  var done = 0, open = { blocker: 0, major: 0, minor: 0 }, byP = { eng: [0, 0], pm: [0, 0], legal: [0, 0] };
+  ITEMS.forEach(function (it) {
+    byP[it.r][1]++;
+    if (ticks[it.id]) { done++; byP[it.r][0]++; } else open[it.sev]++;
+  });
+  var total = ITEMS.length, pct = Math.round(done / total * 100), openAll = total - done;
+  var verdict = open.blocker > 0 ? { t: "BLOCKED", c: "blocker", i: "octX", tone: "rose", g: "rose" }
+    : openAll > 0 ? { t: "APPROVE WITH CONDITIONS", c: "major", i: "major", tone: "amber", g: "amber" }
+    : { t: "READY TO SHIP", c: "ok", i: "shield", tone: "green", g: "emerald" };
+
+  var shotNames = shots.map(function (x) { return x.name; });
+  function exportSummary() {
+    var text;
+    if (view === "dash") {
+      var L = ["# Stakeholder review summary", "",
+        "Screen: Automated Loan Rule Override Modal (#LN-4829)",
+        "Flagged rule: DTI > 45% | AI confidence: 62%",
+        "Verdict: " + verdict.t + " | Ship-readiness: " + pct + "% (" + done + " of " + total + " resolved)",
+        "Blockers remaining: " + open.blocker + " | Open major / minor: " + open.major + " / " + open.minor, ""];
+      ["eng", "pm", "legal"].forEach(function (k) {
+        L.push("## " + PERSONAS[k].name);
+        ITEMS.filter(function (it) { return it.r === k; }).forEach(function (it) {
+          L.push("- [" + (ticks[it.id] ? "x" : " ") + "] [" + SEV[it.sev].label + "] " + it.title + " (" + it.el + ")");
+        });
+        L.push("");
+      });
+      text = L.join("\n");
+    } else {
+      if (!form.name && !form.goal && !form.user && !form.elements && !shots.length) { say("Nothing to export yet. Fill in the screen details first."); return; }
+      text = ["# Screen brief: " + (form.name || "Untitled screen"), "", "## Goal", form.goal || "Not entered", "",
+        "## Target user", form.user || "Not entered", "", "## Visible UI elements",
+        bulletLines(form.elements).map(function (e) { return "- " + e; }).join("\n") || "Not entered"].join("\n");
+      if (shots.length) text += "\n\n## Attached screens\n" + shotNames.map(function (n) { return "- " + n; }).join("\n");
+    }
+    copyText(text, function () { say("Summary copied as Markdown"); }, function () { say("Copying was blocked by your browser"); });
+  }
+
+  /* new screen review */
+  var missing = FIELDS.filter(function (f) { return !form[f.k].trim(); });
+  var complete = missing.length === 0;
+  function isBad(k) { return (attempted || touched[k]) && !form[k].trim(); }
+  function setField(k, v) { setForm(function (f) { var n = Object.assign({}, f); n[k] = v; return n; }); }
+  function touch(k) { setTouched(function (t) { var n = Object.assign({}, t); n[k] = true; return n; }); }
+  function clearShots() {
+    shotsRef.current.forEach(function (x) { try { URL.revokeObjectURL(x.url); } catch (e) {} });
+    shotsRef.current = []; setShots([]); setUpMsgs([]);
+  }
+  function clearForm() { setForm(Object.assign({}, EMPTY)); setTouched({}); setAttempted(false); setMsg(null); clearShots(); say("Form cleared"); }
+  function addFiles(list) {
+    var incoming = Array.prototype.slice.call(list || []);
+    if (!incoming.length) return;
+    var msgs = [], next = shotsRef.current.slice(), before = next.length;
+    incoming.forEach(function (f) {
+      if (!isImageFile(f)) { msgs.push("Skipped " + f.name + ". Only PNG, JPG, or WebP images can be attached."); return; }
+      if (f.size > MAX_BYTES) { msgs.push("Skipped " + f.name + ". It is over 10 MB."); return; }
+      if (next.some(function (x) { return x.name === f.name && x.size === f.size; })) { msgs.push(f.name + " is already attached."); return; }
+      if (next.length >= MAX_SHOTS) { msgs.push("Skipped " + f.name + ". You can attach up to " + MAX_SHOTS + " screens."); return; }
+      idRef.current += 1;
+      next.push({ id: "shot-" + idRef.current, name: f.name, size: f.size, url: URL.createObjectURL(f) });
+    });
+    shotsRef.current = next; setShots(next); setUpMsgs(msgs);
+    var added = next.length - before;
+    if (added) say(added === 1 ? "1 screen attached" : added + " screens attached");
+  }
+  function removeShot(id) {
+    var cur = shotsRef.current, hit = cur.filter(function (x) { return x.id === id; })[0];
+    if (!hit) return;
+    try { URL.revokeObjectURL(hit.url); } catch (e) {}
+    var next = cur.filter(function (x) { return x.id !== id; });
+    shotsRef.current = next; setShots(next); setUpMsgs([]);
+    say("Removed " + hit.name);
+    var inp = document.getElementById("f-files"); if (inp) inp.focus();
+  }
+  function dzOver(e) {
+    var t = e.dataTransfer && e.dataTransfer.types;
+    if (t && Array.prototype.indexOf.call(t, "Files") < 0) return;
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+    if (!dragging) setDragging(true);
+  }
+  function copyPrompt() {
+    if (!complete) {
+      setAttempted(true);
+      setMsg({ c: "warn", t: "Add " + missing.map(function (f) { return SHORT[f.k]; }).join(", ") + " to copy a complete prompt." });
+      var el = document.getElementById("f-" + missing[0].k); if (el) el.focus();
+      return;
+    }
+    copyText(promptText(form, shotNames), function () {
+      setCopied(true); setMsg(null);
+      say("Copied! Paste it into Claude and attach your screenshot.");
+      clearTimeout(copyTimer.current);
+      copyTimer.current = setTimeout(function () { setCopied(false); }, 2400);
+    }, function () {
+      setMsg({ c: "warn", t: "Your browser blocked copying. Select the text in the preview and press Ctrl+C (Cmd+C on Mac)." });
+    });
+  }
+
+  function onTabKey(e) {
+    var i = ORDER.indexOf(tab);
+    if (e.key === "ArrowRight") i = (i + 1) % ORDER.length;
+    else if (e.key === "ArrowLeft") i = (i + ORDER.length - 1) % ORDER.length;
+    else return;
+    e.preventDefault(); setTab(ORDER[i]);
+    var b = document.getElementById("ptab-" + ORDER[i]); if (b) b.focus();
+  }
+
+  /* ----- dashboard pieces ----- */
+  var kpis = html`<section className="kpis" aria-label="Review metrics">
+    <div className="card kpi score violet">
+      <${Layers} keys=${["indigo"]} on="indigo" /><${Deco} kind="arcs" id="k1" />
+      <div className="kc">
+        <div className="kpi-top"><span className="badge-ic"><${I} n="gauge" /></span><span className="kpi-label">Ship-Readiness Score</span></div>
+        <div className="row"><${Ring} pct=${pct} /><div><div className="kpi-val">${done}<span style=${{ color: "var(--fg-2)", fontSize: "18px", fontWeight: 600 }}>/${total}</span></div><div className="kpi-sub">objections resolved</div></div></div>
+      </div>
+    </div>
+    <div className=${"card kpi " + (open.blocker > 0 ? "rose" : "green")}>
+      <${Layers} keys=${["rose", "emerald"]} on=${open.blocker > 0 ? "rose" : "emerald"} /><${Deco} kind="dots" id="k2" />
+      <div className="kc">
+        <div className="kpi-top"><span className="badge-ic"><${I} n=${open.blocker > 0 ? "blocker" : "shield"} /></span><span className="kpi-label">Blockers Remaining</span></div>
+        <div className="kpi-val">${open.blocker}</div>
+        <div className="kpi-sub">${open.blocker > 0 ? "Must be fixed before ship" : "No blockers left"}</div>
+      </div>
+    </div>
+    <div className="card kpi amber">
+      <${Layers} keys=${["mix"]} on="mix" /><${Deco} kind="lines" id="k3" />
+      <div className="kc">
+        <div className="kpi-top"><span className="badge-ic"><${I} n="layers" /></span><span className="kpi-label">Major / Minor Issues</span></div>
+        <div className="split">
+          <div className="c"><span className="num maj">${open.major}</span><span className="lab">Major open</span></div>
+          <div className="c"><span className="num min">${open.minor}</span><span className="lab">Minor open</span></div>
+        </div>
+      </div>
+    </div>
+    <div className=${"card kpi " + verdict.tone}>
+      <${Layers} keys=${["rose", "amber", "emerald"]} on=${verdict.g} /><${Deco} kind="arcs" id="k4" />
+      <div className="kc">
+        <div className="kpi-top"><span className="badge-ic"><${I} n="gavel" /></span><span className="kpi-label">Verdict Status</span></div>
+        <span className=${"verdict " + verdict.c} role="status"><${I} n=${verdict.i} size=${16} />${verdict.t}</span>
+        <div className="kpi-sub">${openAll} of ${total} still open</div>
+      </div>
+    </div>
+  </section>`;
+
+  var banner = html`<section className="card banner" aria-label="Scenario context">
+    <${Layers} keys=${["soft"]} on="soft" /><${Deco} kind="arcs" id="b1" />
+    <div className="cell"><span className="k"><${I} n="file" size=${14} />Application ID</span><span className="v">#LN-4829</span></div>
+    <div className="cell"><span className="k"><${I} n="blocker" size=${14} />Flagged rule</span><span className="v">${"DTI > 45%"}<small>Debt-to-income</small></span></div>
+    <div className="cell"><span className="k"><${I} n="gauge" size=${14} />AI confidence</span><span className="v">62%<small>Low</small></span>
+      <div className="meter" role="progressbar" aria-label="AI confidence" aria-valuemin="0" aria-valuemax="100" aria-valuenow="62"><span style=${{ width: "62%" }}></span></div></div>
+  </section>`;
+
+  var ptabs = html`<div className="ptabs" role="tablist" aria-label="Reviewer" onKeyDown=${onTabKey}>
+    ${ORDER.map(function (k) {
+      var on = tab === k, P = PERSONAS[k];
+      var label = k === "sheet" ? "Defense Cheat-Sheet" : P.name;
+      var left = k === "sheet" ? null : byP[k][1] - byP[k][0];
+      return html`<button key=${k} type="button" role="tab" id=${"ptab-" + k} aria-selected=${on} aria-controls="ppanel" tabIndex=${on ? 0 : -1} className="ptab" onClick=${function () { setTab(k); }}>
+        <${I} n=${k === "sheet" ? "sheet" : P.tab} />${label}
+        ${left === null ? null : html`<span className=${"cnt" + (left === 0 ? " zero" : "")} aria-label=${left + " unresolved"}>${left === 0 ? html`<${I} n="check" size=${13} sw=${3} />` : left}</span>`}
+      </button>`;
+    })}</div>`;
+
+  var panel;
+  if (tab === "sheet") {
+    panel = html`<div className="list"><div className="card phead" style=${{ "--p-grad": "var(--accent)" }}>
+      <span className="badge-ic" style=${{ "--tint": "var(--nav-bg)", "--tc": "var(--nav-fg)", width: "40px", height: "40px", borderRadius: "11px" }}><${I} n="sheet" size=${20} /></span>
+      <div className="grow"><h2>Defense Cheat-Sheet</h2><p>What each reviewer will ask in the room, and what to say back.</p></div></div>
+      <${CheatSheet} /></div>`;
+  } else {
+    var P = PERSONAS[tab];
+    var items = ITEMS.filter(function (it) { return it.r === tab; });
+    var openInTab = items.filter(function (it) { return !ticks[it.id]; }).length;
+    var blockersInTab = items.filter(function (it) { return it.sev === "blocker"; }).length;
+    var shown = items.filter(function (it) {
+      if (filter === "unresolved") return !ticks[it.id];
+      if (filter === "blockers") return it.sev === "blocker";
+      return true;
+    });
+    var filters = [{ k: "all", l: "All", n: items.length }, { k: "unresolved", l: "Unresolved", n: openInTab }, { k: "blockers", l: "Blockers only", n: blockersInTab }];
+    panel = html`<div className=${"list " + P.cls}>
+      <div className="card phead">
+        <span className="badge-ic"><${I} n=${P.head} size=${20} /></span>
+        <div className="grow"><h2>${P.name}</h2><p>${P.focus}</p></div>
+        <span className="prog">${byP[tab][0]} of ${byP[tab][1]} resolved</span>
+      </div>
+      <div className="bar-row">
+        <div className="fgroup" role="group" aria-label="Filter objections"><span className="sr">Show:</span>
+          ${filters.map(function (f) {
+            return html`<button key=${f.k} type="button" className="fpill" aria-pressed=${filter === f.k} onClick=${function () { setFilter(f.k); }}><${I} n="filter" size=${14} />${f.l}<span className="n">${f.n}</span></button>`;
+          })}</div>
+        <button type="button" className="btn" disabled=${openInTab === 0} onClick=${function () { markAll(tab); }}><${I} n="checkAll" />Mark all in tab resolved</button>
+      </div>
+      ${shown.length ? shown.map(function (it) {
+        return html`<${Objection} key=${it.id} it=${it} done=${!!ticks[it.id]} onToggle=${toggleTick} />`;
+      }) : html`<div className="card empty"><p>${filter === "blockers" ? "No blockers in this tab." : "Everything in this tab is resolved."}</p>
+        <button type="button" className="btn" style=${{ marginTop: "12px" }} onClick=${function () { setFilter("all"); }}>Show all objections</button></div>`}
+    </div>`;
+  }
+
+  var dashView = html`<${React.Fragment}>
+    ${kpis}${banner}
+    <div style=${{ display: "flex", flexDirection: "column", gap: "14px" }}>
+      ${ptabs}
+      <div id="ppanel" role="tabpanel" aria-labelledby=${"ptab-" + tab}>${panel}</div>
+    </div>
+    <div className="foot"><span>Ticks save in this browser only.</span>
+      <${ConfirmButton} cls="ghost" icon="reset" label="Reset all" question="Reset all progress?" confirmLabel="Reset" onConfirm=${resetAll} /></div>
+  <//>`;
+
+  var uploader = html`<div className="up">
+    <div className="up-head">
+      <span className="t"><${I} n="image" size=${16} />Upload Figma / UI Screens <span className="opt">optional</span></span>
+      ${shots.length ? html`<span className="up-count">${shots.length} attached</span>` : null}
+    </div>
+    <label className=${"dz" + (dragging ? " drag" : "")} onDragEnter=${dzOver} onDragOver=${dzOver}
+      onDragLeave=${function (e) { if (!e.currentTarget.contains(e.relatedTarget)) setDragging(false); }}
+      onDrop=${function (e) { e.preventDefault(); setDragging(false); addFiles(e.dataTransfer && e.dataTransfer.files); }}>
+      <input id="f-files" className="sr" type="file" multiple accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp" aria-describedby="h-files"
+        onChange=${function (e) { addFiles(e.target.files); e.target.value = ""; }} />
+      <span className="dz-body">
+        <span className="dz-ic"><${I} n="upload" size=${20} /></span>
+        <span className="dz-title">${dragging ? "Drop to attach" : html`Drag and drop screens here, or <u>browse</u>`}</span>
+        <span className="dz-hint" id="h-files">PNG, JPG, or WebP. Up to ${MAX_SHOTS} images, 10 MB each. Files stay in your browser and are never uploaded.</span>
+      </span>
+    </label>
+    ${shots.length ? html`<ul className="shots" aria-label="Attached screens">${shots.map(function (x) { return html`<${Thumb} key=${x.id} x=${x} onRemove=${removeShot} />`; })}</ul>` : null}
+    <div className="up-errs" role="status" aria-live="polite">${upMsgs.map(function (m, i) { return html`<p className="err" key=${i}>${m}</p>`; })}</div>
+  </div>`;
+  var lines = promptLines(form, shotNames);
+  var newView = html`<div className="two">
+    <form className="card fcard" noValidate onSubmit=${function (e) { e.preventDefault(); }}>
+      <div style=${{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "8px", flexWrap: "wrap" }}>
+        <h2>Screen details</h2>
+        <button type="button" className="load" onClick=${function () { setForm(Object.assign({}, EXAMPLE)); setTouched({}); setAttempted(false); setMsg(null); }}>Load example</button>
+      </div>
+      <p className="lead">Describe the screen as it appears in Figma. The preview updates as you type.</p>
+      ${FIELDS.map(function (f) {
+        var bad = isBad(f.k);
+        var common = { id: "f-" + f.k, value: form[f.k], placeholder: f.ph, "aria-invalid": bad ? "true" : "false", "aria-describedby": bad ? "e-" + f.k : undefined,
+          onChange: function (e) { setField(f.k, e.target.value); }, onBlur: function () { touch(f.k); }, autoComplete: "off" };
+        var fieldEl = html`<div className="field" key=${f.k}>
+          <label htmlFor=${"f-" + f.k}><${I} n=${f.icon} size=${16} />${f.label}</label>
+          ${f.area ? html`<textarea ...${common} rows="8"></textarea>` : html`<input type="text" ...${common} />`}
+          ${bad ? html`<p className="err" id=${"e-" + f.k}>${f.err}</p>` : null}
+        </div>`;
+        if (f.k !== "elements") return fieldEl;
+        return html`<${React.Fragment} key=${f.k}>${uploader}${fieldEl}<//>`;
+      })}
+      <div className="note"><${I} n="minor" size=${16} /><span>Use the exact labels and copy from your Figma frame. Reviewers can only object to what the prompt describes.</span></div>
+    </form>
+    <section className="term" aria-label="Prompt preview">
+      <div className="term-bar"><span className="dots" aria-hidden="true"><i></i><i></i><i></i></span><${I} n="term" size=${14} /><span>prompt-for-claude.txt</span></div>
+      <div className="pre-wrap"><pre tabIndex="0" aria-label="Generated prompt text">${lines.map(function (parts, i) {
+        return html`<span key=${i}>${parts.map(function (p, j) {
+          return html`<span key=${j} className=${p.ph ? "ph" : p.sec ? "sec" : ""}>${p.s}</span>`;
+        })}${"\n"}</span>`;
+      })}</pre></div>
+      ${shots.length ? html`<div className="attach-note"><${I} n="image" size=${15} /><span>${shots.length === 1 ? "Drag this same image file" : "Drag these same " + shots.length + " image files"} into Claude alongside the pasted prompt. The prompt lists the file names only, so Claude needs the images attached too.</span></div>` : null}
+      <div className=${"helper" + (complete ? " ok" : "")} aria-live="polite"><${I} n=${complete ? "check" : "minor"} size=${15} />${complete ? "All four fields are filled in. Ready to copy." : "Add " + missing.map(function (f) { return SHORT[f.k]; }).join(", ") + " to enable copying."}</div>
+      <div className=${"msg " + (msg ? msg.c : "")} role="status" aria-live="polite">${msg ? msg.t : ""}</div>
+      <div className="term-actions">
+        <button type="button" className=${"btn primary" + (complete ? "" : " is-disabled")} aria-disabled=${!complete} onClick=${copyPrompt}><${I} n=${copied ? "check" : "copy"} />${copied ? "Copied" : "Copy Prompt"}</button>
+        <${ConfirmButton} cls="ghost" icon="reset" label="Reset" question="Clear the form and attached screens?" confirmLabel="Reset" onConfirm=${clearForm} />
+      </div>
+    </section>
+  </div>`;
+
+  var title = view === "dash" ? "Simulation Dashboard" : "New Screen Review";
+  var navItems = [{ k: "dash", l: "Simulation Dashboard", i: "dash" }, { k: "new", l: "New Screen Review", i: "newScreen" }];
+
+  return html`<div className="shell">
+    <div className=${"scrim" + (navOpen ? " open" : "")} onClick=${function () { setNavOpen(false); }}></div>
+    <aside className=${"sidebar" + (navOpen ? " open" : "")} id="sidebar" aria-label="Sidebar">
+      <div className="brand"><span className="logo"><${I} n="brand" size=${18} /></span><div><b>ObjectionSim</b><span className="sub">Pre-review board</span></div>
+        <button type="button" className="iconbtn menu-btn" style=${{ marginLeft: "auto", boxShadow: "none", border: 0 }} aria-label="Close menu" onClick=${function () { setNavOpen(false); }}><${I} n="close" /></button></div>
+      <nav className="nav" aria-label="Main">
+        <div className="nav-label">Workspace</div>
+        ${navItems.map(function (n) {
+          return html`<button key=${n.k} type="button" aria-current=${view === n.k ? "page" : undefined} onClick=${function () { go(n.k); }}><${I} n=${n.i} size=${18} />${n.l}</button>`;
+        })}
+      </nav>
+      <button type="button" className="scenario" onClick=${function () { go("dash"); }} aria-label=${"Active scenario, application LN-4829, " + done + " of " + total + " resolved"}>
+        <div className="k"><${I} n="crosshair" size=${13} />Active scenario</div>
+        <div className="n">Automated Loan Rule Override Modal</div>
+        <div className="id mono">#LN-4829</div>
+        <div className="mini"><span style=${{ width: pct + "%" }}></span></div>
+        <div className="cnt mono">${done}/${total} resolved</div>
+      </button>
+    </aside>
+    <div className="main">
+      <header className="hdr">
+        <div className="hdr-in">
+          <button type="button" className="iconbtn menu-btn" aria-label="Open menu" aria-expanded=${navOpen} aria-controls="sidebar" onClick=${function () { setNavOpen(true); }}><${I} n="menu" /></button>
+          <div className="crumb"><span className="root">ObjectionSim</span><span className="sep" aria-hidden="true"><${I} n="chev" size=${14} /></span><h1>${title}</h1></div>
+          <div className="helpwrap" ref=${helpRef}>
+            <button type="button" ref=${helpBtn} className="iconbtn" aria-expanded=${helpOpen} aria-controls="help-pop" onClick=${function () { setHelpOpen(!helpOpen); }}><${I} n="help" /><span className="help-label">Help</span></button>
+            ${helpOpen ? html`<div className="pop" id="help-pop" role="region" aria-label="How to use this simulator">
+              <h2><${I} n="help" size=${16} />How to use this simulator</h2>
+              <ol>
+                <li>Check the scenario bar to see which screen is under review.</li>
+                <li>Open each reviewer tab and read what they would push back on.</li>
+                <li>Fix the issue in your design, then tick Mark resolved. Undo stays on screen for a few seconds.</li>
+                <li>Watch the score and verdict. Blockers have to reach zero first.</li>
+                <li>Use New Screen Review to build a prompt for your own screen, then paste it into Claude with your screenshot.</li>
+              </ol>
+              <p className="tip">Arrow keys move between tabs. Escape closes this panel.</p>
+            </div>` : null}
+          </div>
+          <button type="button" className="iconbtn" aria-label="Export summary (copies Markdown)" title="Export summary" onClick=${exportSummary}><${I} n="download" /><span className="exp-label">Export summary</span></button>
+          <button type="button" className="tswitch" role="switch" aria-checked=${dark} aria-label="Dark mode" title=${dark ? "Switch to light mode" : "Switch to dark mode"} onClick=${toggleTheme}>
+            <span className="thumb"></span>
+            <span className=${"ic" + (!dark ? " on" : "")}><${I} n="sun" size=${16} /></span>
+            <span className=${"ic" + (dark ? " on" : "")}><${I} n="moon" size=${16} /></span>
+          </button>
+        </div>
+        ${view === "dash" ? html`<div className="ctx" aria-label="Scenario context"><span className="lbl">Reviewing</span>
+          <span className="chip mono">#LN-4829</span><span className="chip mono">${"DTI > 45%"}</span><span className="chip mono">62% AI confidence</span></div>` : null}
+      </header>
+      <main className="page">
+        ${view === "dash" ? dashView : newView}
+      </main>
+    </div>
+    <div className="toast-region" aria-live="polite">
+      ${toast ? html`<div className="toast" onMouseEnter=${function () { clearTimeout(toastTimer.current); }} onMouseLeave=${function () { startTimer(2500); }} onFocus=${function () { clearTimeout(toastTimer.current); }} onBlur=${function () { startTimer(2500); }}>
+        <${I} n="check" size=${16} /><span>${toast.t}</span>
+        ${toast.undo ? html`<button type="button" className="toast-btn" onClick=${runUndo}><${I} n="undo" size=${15} />Undo</button>` : null}
+      </div>` : null}
+    </div>
+  </div>`;
+}
+
+/* theme before first paint: stored choice, else whatever the host set, else light */
+(function () {
+  var t = lsGet(THEME_KEY), root = document.documentElement;
+  if (t === "dark" || t === "light") root.setAttribute("data-theme", t);
+  else if (root.getAttribute("data-theme") !== "dark") root.setAttribute("data-theme", "light");
+})();
+ReactDOM.createRoot(document.getElementById("root")).render(html`<${App} />`);
+})();
+</script>
+
+</body></html>

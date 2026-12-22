@@ -1,6 +1,6 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Stakeholder Objection Simulator</title>
-<meta name="claude:search" content="Enterprise SaaS dashboard for pre-reviewing a UI design against engineering, product, and legal objections. Left sidebar, KPI cards for ship-readiness, blockers, and verdict, severity-tagged objection cards with Resolved toggles, a defense cheat-sheet table, and a New Screen Review form with screenshot drag and drop that builds a copyable prompt. Gradient KPI cards, filters, undo toasts, help popover. Light and dark themes, Lucide icons, Stripe and Linear style.">
+<meta name="claude:search" content="Enterprise SaaS dashboard for pre-reviewing a UI design against engineering, product, and legal objections. Left sidebar, KPI cards for ship-readiness, blockers, and verdict, severity-tagged objection cards with Resolved toggles, a defense cheat-sheet table, and a New Screen Review form with screenshot drag and drop and a Run Stakeholder Simulation button that generates a tailored review from the entered text and file names, with a scenario switcher to save reviews and compare them with the loan override sample. Gradient KPI cards, filters, undo toasts, help popover. Light and dark themes, Lucide icons, Stripe and Linear style.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -162,12 +162,13 @@ svg { flex: none; }
 .pill.ok { background: var(--ok-bg); color: var(--ok-fg); }
 
 /* scenario banner */
-.banner { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.banner { display: block; }
 .banner .cell { padding: 16px 20px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .banner .cell + .cell { border-left: 1px solid var(--border); }
 .cell .k { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--fg-2); }
 .cell .v { font-family: var(--font-mono); font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.cell .v small { font-family: var(--font-sans); font-size: 13px; font-weight: 400; color: var(--fg-2); margin-left: 8px; }
+.cell .v { line-height: 1.3; }
+.cell .v small { line-height: 1.4; font-family: var(--font-sans); font-size: 13px; font-weight: 400; color: var(--fg-2); margin-left: 8px; }
 .meter { height: 8px; background: var(--track); border-radius: 4px; overflow: hidden; margin-top: 6px; }
 .meter > span { display: block; height: 100%; background: #D97706; border-radius: 4px; }
 :root[data-theme="dark"] .meter > span { background: #FBBF24; }
@@ -259,9 +260,6 @@ input[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: var(--
 .term-bar { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: var(--term-bar); border-bottom: 1px solid rgba(148, 163, 184, .18); color: #CBD5E1; font-size: 13px; }
 .dots { display: inline-flex; gap: 6px; }
 .dots i { width: 10px; height: 10px; border-radius: 50%; background: #475569; display: block; }
-.term pre { margin: 0; padding: 16px; font: 400 12.5px/1.7 var(--font-mono); color: var(--term-fg); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 440px; overflow: auto; }
-.term .ph { background: var(--term-ph-bg); color: var(--term-ph-fg); border-radius: 4px; padding: 0 4px; }
-.term .sec { color: #A5B4FC; font-weight: 600; }
 .term-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; padding: 12px 14px; border-top: 1px solid rgba(148, 163, 184, .18); background: var(--term-bar); }
 .term-actions .btn.ghost { color: #CBD5E1; }
 .term-actions .btn.ghost:hover { background: rgba(255, 255, 255, .08); color: #fff; }
@@ -395,15 +393,61 @@ input[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: var(--
 .rm:focus-visible span { outline: 2px solid var(--ring); outline-offset: 3px; }
 .up-errs { display: flex; flex-direction: column; gap: 2px; }
 .up-errs:empty { display: none; }
-.attach-note { display: flex; gap: 8px; align-items: flex-start; padding: 12px 14px 0; background: var(--term-bar); font-size: 13px; color: #CBD5E1; }
-.attach-note svg { margin-top: 2px; color: #A5B4FC; }
 
 /* equal-height pair: both cards are flex columns that fill the grid row */
 .fcard { display: flex; flex-direction: column; height: 100%; }
 .fcard .note { margin-top: auto; }
 .term { display: flex; flex-direction: column; height: 100%; position: static; }
 .pre-wrap { flex: 1 1 auto; position: relative; min-height: 340px; }
-.term pre { position: absolute; inset: 0; max-height: none; overflow-y: auto; }
+.term .log { position: absolute; inset: 0; overflow-y: auto; }
+
+/* scenario banner header, switcher and generated-review actions */
+.bn-top { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 16px 24px; padding: 18px 20px 16px; align-items: start; }
+.bn-line { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+.bn-line h2 { font-size: 18px; font-weight: 600; letter-spacing: -.01em; margin: 0; outline: none; }
+.bn-line h2:focus-visible { outline: 2px solid var(--ring); outline-offset: 4px; border-radius: 4px; }
+.bn-goal { margin: 6px 0 0; color: var(--fg-2); font-size: 14px; max-width: 70ch; }
+.bn-risk { display: flex; gap: 8px; align-items: flex-start; margin: 10px 0 0; font-size: 13.5px; color: var(--blocker-fg); }
+.bn-risk svg { margin-top: 2px; flex: none; }
+.bn-tools { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.bn-sel { display: flex; flex-direction: column; gap: 4px; }
+.bn-sel label { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--fg-2); }
+.bn-sel select { font: 500 14px var(--font-sans); color: var(--fg); background: var(--card); border: 1px solid var(--input-line); border-radius: 10px; padding: 8px 12px; min-height: 44px; width: 100%; max-width: 100%; text-overflow: ellipsis; }
+.bn-sel select:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px rgba(99, 91, 255, .28); }
+.bn-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.bn-cells { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--border); }
+.field > label .tag { margin-left: auto; font-size: 12px; font-weight: 500; color: var(--fg-2); }
+
+/* live analysis log (right card) */
+.log { padding: 16px; color: var(--term-fg); font-size: 13.5px; line-height: 1.55; }
+.log:focus-visible { outline: 2px solid #A5B4FC; outline-offset: -2px; }
+.log-intro { margin: 0 0 14px; color: #CBD5E1; }
+.log-empty { display: flex; gap: 8px; align-items: flex-start; margin: 0; color: #CBD5E1; }
+.log-empty svg { margin-top: 3px; flex: none; color: #A5B4FC; }
+.sigs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.sig { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border-radius: 8px; background: rgba(148, 163, 184, .10); }
+.sig svg { margin-top: 2px; flex: none; }
+.sig.ok svg { color: #6EE7B7; }
+.sig.warn svg { color: #FCD34D; }
+.sig.info svg { color: #A5B4FC; }
+.runp { display: flex; flex-direction: column; gap: 16px; }
+.run-title { display: flex; gap: 10px; align-items: flex-start; font-weight: 600; color: #fff; font-size: 14.5px; }
+.run-title .spin { margin-top: 1px; color: #A5B4FC; }
+.run-bar { height: 6px; border-radius: 3px; background: rgba(148, 163, 184, .25); overflow: hidden; }
+.run-bar span { display: block; height: 100%; width: 100%; background: #818CF8; transform-origin: left; animation: runbar 1.5s linear forwards; }
+.run-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.rs { display: flex; gap: 12px; align-items: flex-start; }
+.rs b { display: block; font-weight: 600; }
+.rs small { display: block; font-size: 13px; color: #CBD5E1; }
+.rs .dot { width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid #64748B; display: grid; place-items: center; flex: none; margin-top: 1px; }
+.rs.now .dot { border-color: #A5B4FC; color: #A5B4FC; }
+.rs.done .dot { border-color: #34D399; background: rgba(52, 211, 153, .15); color: #6EE7B7; }
+.rs.wait { opacity: .8; }
+.spin { display: inline-flex; animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes runbar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@media (max-width: 1023px) { .bn-top { grid-template-columns: minmax(0, 1fr); } }
+@media (prefers-reduced-motion: reduce) { .spin, .run-bar span { animation: none; } }
 
 /* ---- responsive: desktop 1024+, tablet 768-1023, mobile <768 ---- */
 @media (max-width: 1023px) {
@@ -420,7 +464,8 @@ input[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: var(--
   .hdr-in, .page, .ctx { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
   .page { padding-top: 16px; }
   .kpis { grid-template-columns: minmax(0, 1fr); }
-  .banner { grid-template-columns: minmax(0, 1fr); }
+  .bn-cells { grid-template-columns: minmax(0, 1fr); }
+  .bn-top { grid-template-columns: minmax(0, 1fr); }
   .banner .cell + .cell { border-left: 0; border-top: 1px solid var(--border); }
   .crumb .root, .crumb .sep { display: none; }
   .exp-label, .help-label { display: none; }
@@ -438,7 +483,7 @@ input[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: var(--
 @media (max-width: 1023px) {
   .fcard, .term { height: auto; }
   .pre-wrap { position: static; flex: none; min-height: 0; }
-  .term pre { position: static; max-height: 420px; }
+  .term .log { position: static; max-height: 420px; }
 }
 </style>
 
@@ -470,7 +515,8 @@ var IC = {
   gauge: pick("Gauge"), gavel: pick("Gavel"), layers: pick("Layers"), crosshair: pick("Crosshair"),
   app: pick("AppWindow"), users: pick("Users"), list: pick("LayoutList"), term: pick("Terminal"),
   shield: pick("ShieldCheck"), octX: pick("OctagonX"), chev: pick("ChevronRight"), file: pick("FileText"),
-  target: pick("Target"), alertCirc: pick("CircleAlert", "AlertCircle"), trash: pick("Trash2"), image: pick("Image", "ImageIcon"), upload: pick("ImagePlus", "UploadCloud"), help: pick("CircleHelp", "HelpCircle"), filter: pick("ListFilter", "Filter"), checkAll: pick("CheckCheck"), undo: pick("Undo2")
+  target: pick("Target"), alertCirc: pick("CircleAlert", "AlertCircle"), trash: pick("Trash2"), image: pick("Image", "ImageIcon"), upload: pick("ImagePlus", "UploadCloud"), help: pick("CircleHelp", "HelpCircle"), filter: pick("ListFilter", "Filter"), checkAll: pick("CheckCheck"), undo: pick("Undo2"),
+  sparkles: pick("Sparkles", "Play"), loader: pick("LoaderCircle", "Loader2", "Loader"), bookmarkPlus: pick("BookmarkPlus", "Bookmark"), bookmarkCheck: pick("BookmarkCheck", "Bookmark"), history: pick("History", "Clock"), back: pick("ArrowLeft"), scan: pick("ScanSearch", "Search")
 };
 function I(props) {
   var C = IC[props.n];
@@ -480,13 +526,13 @@ function I(props) {
 /* ---------- data ---------- */
 var PERSONAS = {
   eng: { name: "VP of Engineering", cls: "p-eng", tab: "eng", head: "engHead", focus: "Feasibility, API behavior, edge cases, and the states the screen doesn't show." },
-  pm: { name: "Group PM", cls: "p-pm", tab: "pm", head: "pmHead", focus: "KPIs, MVP scope, and what the analyst understands at the moment of the click." },
+  pm: { name: "Group PM", cls: "p-pm", tab: "pm", head: "pmHead", focus: "KPIs, MVP scope, and what the user understands at the moment of the click." },
   legal: { name: "Legal & Compliance", cls: "p-legal", tab: "legal", head: "legalHead", focus: "Audit trail, attestation, authorization, and WCAG 2.2 AA." }
 };
 var ORDER = ["eng", "pm", "legal", "sheet"];
 var SEV = { blocker: { label: "Blocker", icon: "blocker" }, major: { label: "Major", icon: "major" }, minor: { label: "Minor", icon: "minor" } };
 
-var ITEMS = [
+var SAMPLE_ITEMS = [
   { id: "eng1", r: "eng", sev: "major", el: "Primary button \u00b7 \u201cConfirm Override\u201d",
     title: "Confirm Override has no loading, error, or concurrency behavior",
     why: "Nothing shows a loading, error, or timeout state. With 50+ cases a day per analyst, someone will double-click, or two analysts will open #LN-4829 at once.",
@@ -525,7 +571,7 @@ var ITEMS = [
     fix: "Make Cancel a bordered button at 44\u00d744 minimum. Specify focus order (title, dropdown, comments, checkbox, Cancel, Confirm), trap focus in the modal, return focus to the trigger on close, and add aria-describedby on the form-level error text. Annotate contrast ratios in the spec." }
 ];
 
-var SHEET = [
+var SAMPLE_SHEET = [
   { p: "eng", who: "VP Engineering", q: "What happens if the submit fails or two analysts open the same case?",
     a: "I'll add a loading state, an inline error with data preserved, and a stale-version message. I need you to confirm whether the API supports optimistic locking.",
     next: "Design: add states to Figma. Eng: confirm lock/versioning support." },
@@ -565,15 +611,571 @@ var EXAMPLE = {
 };
 var EMPTY = { name: "", goal: "", user: "", elements: "" };
 var FIELDS = [
-  { k: "name", label: "Screen Name", icon: "app", ph: "Automated Loan Rule Override Modal", err: "Enter the screen name." },
+  { k: "name", req: true, label: "Screen Name", icon: "app", ph: "Automated Loan Rule Override Modal", err: "Enter the screen name to run the simulation." },
   { k: "goal", label: "Goal (one sentence)", icon: "target", ph: "Let a senior analyst force-approve a loan despite a flagged rule", err: "Enter the goal." },
   { k: "user", label: "Target User", icon: "users", ph: "Compliance analyst reviewing 50+ cases a day under SLA", err: "Enter the target user." },
-  { k: "elements", label: "Visible UI Elements", icon: "list", ph: "Modal title: \"Override Flagged Rule\"\nDropdown: \"Select Override Reason\"\nPrimary button: \"Confirm Override\"", err: "List at least one visible element.", area: true }
+  { k: "elements", req: true, label: "Visible UI Elements", icon: "list", ph: "Modal title: \"Override Flagged Rule\"\nDropdown: \"Select Override Reason\"\nPrimary button: \"Confirm Override\"", err: "List at least one visible element, one per line, to run the simulation.", area: true }
 ];
-var PH = { name: "[Screen name]", goal: "[Goal in one sentence]", user: "[Target user]", elements: "[Visible UI elements, one per line]" };
+
+var SAMPLE = {
+  id: "sample", kind: "sample", displayId: "#LN-4829", name: EXAMPLE.name, goal: EXAMPLE.goal, user: EXAMPLE.user,
+  risk: "The override reason and justification are too thin to survive a regulator or internal audit.",
+  chips: ["#LN-4829", "DTI > 45%", "62% AI confidence"],
+  meta: ["Flagged rule: DTI > 45% | AI confidence: 62%"],
+  cells: [
+    { k: "Application ID", icon: "file", v: "#LN-4829" },
+    { k: "Flagged rule", icon: "blocker", v: "DTI > 45%", sub: "Debt-to-income" },
+    { k: "AI confidence", icon: "gauge", v: "62%", sub: "Low", meter: 62 }
+  ],
+  items: SAMPLE_ITEMS, sheet: SAMPLE_SHEET
+};
+
+/* ---------- simulation engine: built-in review rules applied to the text you enter ---------- */
+var WHO = { eng: "VP Engineering", pm: "Group PM", legal: "Legal & Compliance" };
+function Q(s) { return "\u201c" + s + "\u201d"; }
+function trunc(s, n) { s = String(s || "").replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n - 1).trim() + "\u2026" : s; }
+function cap(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
+function hashStr(s) { var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+function listJoin(a) { return a.length < 2 ? (a[0] || "") : a.length === 2 ? a[0] + " and " + a[1] : a.slice(0, -1).join(", ") + ", and " + a[a.length - 1]; }
+function orJoin(a) { return a.length < 2 ? (a[0] || "") : a.length === 2 ? a[0] + " or " + a[1] : a.slice(0, -1).join(", ") + ", or " + a[a.length - 1]; }
+function namesShort(names) { return trunc(names.slice(0, 3).join(", "), 90) + (names.length > 3 ? " and " + (names.length - 3) + " more" : ""); }
+
+var KINDS = [
+  ["modal", /\b(modal|dialog|popup|pop-up|drawer|bottom sheet)\b/i],
+  ["button", /\b(button|btn|cta)\b/i],
+  ["link", /\blinks?\b/i],
+  ["dropdown", /\b(dropdown|drop-down|select|picker|combo ?box)\b/i],
+  ["checkbox", /\b(checkbox|check box|toggle|switch|radio)\b/i],
+  ["input", /\b(input|text ?box|text field|free-text|free text|text area|textarea|field|search)\b/i],
+  ["table", /\b(table|data grid|grid|queue|feed|rows?|inbox|results list)\b/i],
+  ["card", /\b(card|summary|tile|banner|panel|widget|chart|graph|kpi|metric)\b/i],
+  ["image", /\b(image|photo|avatar|video|illustration|logo|icon)\b/i],
+  ["nav", /\b(nav|navigation|tabs?|breadcrumb|sidebar|header|footer|menu)\b/i],
+  ["upload", /\b(upload|attach|attachment|dropzone|file picker)\b/i]
+];
+var KIND_ORDER = ["button", "input", "dropdown", "checkbox", "table", "card", "modal", "upload", "link", "image", "nav"];
+var RX = {
+  dest: /\b(delete|remove|terminate|revoke|wipe|erase|discard|deactivate|override|force|reject|close account|cancel (?:subscription|account|plan|membership))\b/i,
+  approve: /\b(approve|approval|authori[sz]e|sign[- ]?off|exception|waive|escalate)\b/i,
+  fin: /\b(loan|mortgage|payments?|pay|transfer|invoice|refund|checkout|purchase|billing|credit|debit|bank|withdraw|deposit|insurance|claim|premium|invest|trade|wire|dti|underwriting)\b/i,
+  health: /\b(patient|clinical|clinician|diagnos\w*|medical|health|prescription|dosage|dose|symptom|hipaa|ehr)\b/i,
+  personal: /\b(e-?mail|phone|mobile number|address|ssn|social security|date of birth|dob|passport|national id|tax id|account number|full name|biometric|location|photo id|insurance id)\b/i,
+  sensitive: /\b(ssn|social security|passport|national id|tax id|account number|diagnos\w*|medical|biometric|date of birth|dob|insurance id)\b/i,
+  ai: /\b(ai|ml|machine learning|model|confidence|score|prediction|predicted|recommend\w*|automated|auto-?decision|algorithm)\b/i,
+  aiWord: /confidence score|confidence|score|prediction|recommendation/i,
+  vol: /\b(per day|a day|daily|sla|turnaround|high[- ]volume|bulk)\b/i,
+  consent: /\b(consent|privacy|terms|policy|gdpr|notice|opt[- ]?in|cookies?)\b/i,
+  audit: /\b(audit|history|trail|timestamp|activity log|recorded|acting user|approver)\b/i,
+  err: /\b(error|fail\w*|retry|timeout|offline|invalid|validation)\b/i,
+  load: /\b(loading|spinner|skeleton|progress|pending|saving|processing)\b/i,
+  empty: /\b(empty state|empty|no results|no data|zero state|first[- ]run)\b/i,
+  success: /\b(toast|snackbar|success|confirmation message|confirmation screen|saved|undo|confirmed)\b/i,
+  confirm: /\b(are you sure|confirm dialog|confirmation dialog|type to confirm|double[- ]confirm|undo|second approver|two[- ]step)\b/i,
+  signup: /\b(sign[- ]?up|register|onboard\w*|create account|trial|subscribe|checkout|pricing)\b/i,
+  darkp: /\b(pre-?selected|pre-?checked|default(?:s)? (?:to )?checked|limited time|only \d+ left|countdown|upsell|unsubscribe|cancel (?:subscription|membership))\b/i,
+  color: /\b(blue|green|red|gr[ae]y|yellow|orange|pastel|light|muted|purple|pink|teal)\b/i,
+  custom: /\b(custom|animated?|animation|carousel|parallax|lottie|3d|confetti|gesture)\b/i,
+  action: /\b(confirm|submit|save|approve|override|delete|remove|pay|send|apply|continue|create|publish|place order|sign up|register|transfer|next)\b/i,
+  disclosure: /\b(disclaimer|disclosure|terms|not (?:medical|financial|legal) advice|apr|regulat\w+)\b/i,
+  cancel: /\b(cancel|back|close|dismiss|skip|not now|no thanks)\b/i
+};
+
+function parseEls(text) {
+  return String(text || "").split(/\r?\n/).map(function (l) { return l.replace(/^\s*(?:[-*\u2022]\s+)?/, "").trim(); }).filter(Boolean).slice(0, 40).map(function (raw) {
+    var ci = raw.indexOf(":"), qi = raw.search(/["\u201c]/);
+    var head = ci > -1 && (qi === -1 || ci < qi) ? raw.slice(0, ci).trim() : (qi > -1 ? raw.slice(0, qi).trim() : raw);
+    var m = raw.match(/["\u201c]([^"\u201d]+)["\u201d]/);
+    var full = m ? m[1].trim() : "";
+    var label = full || (ci > -1 ? raw.slice(ci + 1).trim() : raw);
+    label = trunc(label.replace(/\s*\([^)]*\)\s*$/, "") || label, 48);
+    var kinds = {}, any = false;
+    KINDS.forEach(function (k) { if (k[1].test(head)) { kinds[k[0]] = true; any = true; } });
+    if (!any) KINDS.forEach(function (k) { if (k[1].test(raw)) kinds[k[0]] = true; });
+    return { raw: raw, head: trunc(head, 32), label: label, full: full, kinds: kinds };
+  });
+}
+function chip(e) {
+  if (!e) return "";
+  if (e.full && e.head && e.head !== e.raw) return e.head + " \u00b7 " + Q(trunc(e.full, 40));
+  return trunc(e.raw, 60);
+}
+
+function buildCx(f, names) {
+  names = names || [];
+  var els = parseEls(f.elements);
+  var elText = els.map(function (e) { return e.raw; }).join("\n");
+  var shotText = names.join(" ");
+  var all = [f.name, f.goal, f.user, elText].join("\n");
+  var cx = { name: (f.name || "").trim() || "This screen", goal: (f.goal || "").trim(), user: (f.user || "").trim(), els: els, elText: elText, all: all, shots: names, shotText: shotText };
+  cx.kind = function (k) { return els.some(function (e) { return e.kinds[k]; }); };
+  cx.firstKind = function (k) { return els.filter(function (e) { return e.kinds[k]; })[0] || null; };
+  cx.allKind = function (k) { return els.filter(function (e) { return e.kinds[k]; }); };
+  cx.firstMatch = function (rx) { return els.filter(function (e) { return rx.test(e.raw); })[0] || null; };
+  cx.dest = RX.dest.test(all); cx.approve = RX.approve.test(all); cx.fin = RX.fin.test(all); cx.health = RX.health.test(all);
+  cx.sensitive = RX.sensitive.test(all); cx.ai = RX.ai.test(all); cx.consent = RX.consent.test(elText);
+  cx.audit = RX.audit.test(elText); cx.success = RX.success.test(elText);
+  cx.shotHas = { error: /error|fail/i.test(shotText), loading: /loading|skeleton|spinner/i.test(shotText), empty: /empty|zero|no-?results/i.test(shotText) };
+  cx.hasErr = RX.err.test(elText) || cx.shotHas.error;
+  cx.hasLoad = RX.load.test(elText) || cx.shotHas.loading;
+  cx.hasEmpty = RX.empty.test(elText) || cx.shotHas.empty;
+  var vm = all.match(/(\d+)\+?\s*(?:flagged\s+)?(cases|tickets|items|applications|reviews|claims|records|orders|requests)/i);
+  cx.volN = vm ? vm[1] : null; cx.volNoun = vm ? vm[2].toLowerCase() : null; cx.vol = !!vm || RX.vol.test(all);
+  var pm = elText.match(/(?:confidence|score)[^%\d]{0,30}(\d{1,3})\s?%/i);
+  cx.pct = pm ? pm[1] : null;
+  var aw = all.match(RX.aiWord); cx.aiWord = aw ? aw[0].toLowerCase() : "result";
+  cx.btns = cx.allKind("button");
+  cx.act = cx.btns.filter(function (b) { return /primary/i.test(b.head); })[0] || cx.btns.filter(function (b) { return RX.action.test(b.raw); })[0] || cx.btns[0] || null;
+  cx.destBtn = cx.btns.filter(function (b) { return RX.dest.test(b.raw); })[0] || null;
+  cx.hasConfirm = RX.confirm.test(elText) || !!(cx.kind("modal") && cx.destBtn && /confirm/i.test(cx.destBtn.label));
+  cx.cancelEl = els.filter(function (e) { return RX.cancel.test(e.raw); })[0] || null;
+  cx.fields = els.filter(function (e) { return (e.kinds.input || e.kinds.dropdown || e.kinds.checkbox) && !/search/i.test(e.raw); });
+  cx.personalEls = els.filter(function (e) { return (e.kinds.input || e.kinds.dropdown || e.kinds.upload) && RX.personal.test(e.raw); });
+  cx.colorEl = els.filter(function (e) { return RX.color.test(e.raw); })[0] || null;
+  cx.colorWord = cx.colorEl ? cx.colorEl.raw.match(RX.color)[0].toLowerCase() : "";
+  return cx;
+}
+function scr(cx) { return "Screen \u00b7 " + Q(trunc(cx.name, 36)); }
+function typeSummary(cx) {
+  var out = [];
+  KIND_ORDER.forEach(function (k) { var n = cx.allKind(k).length; if (n) out.push(n + " " + (n === 1 ? k : (/x$/.test(k) ? k + "es" : k + "s"))); });
+  return out.slice(0, 4).join(", ");
+}
+function mk(p, sev, key, el, title, why, fix, q, a, next) { return { p: p, sev: sev, key: key, el: el, title: title, why: why, fix: fix, q: q, a: a, next: next }; }
+
+var RULES = {
+  eng: [
+    function (cx) {
+      var miss = [];
+      if (!cx.hasErr) miss.push("error");
+      if (!cx.hasLoad) miss.push("loading");
+      if (!cx.hasEmpty && (cx.kind("table") || cx.kind("card") || cx.els.some(function (e) { return /search/i.test(e.raw); }))) miss.push("empty");
+      if (!miss.length || !cx.els.length) return null;
+      var a = cx.act, names = orJoin(miss), noun = miss.length > 1 ? "states" : "state";
+      var why = "The element list never mentions " + names + " handling, so a slow response, a failed request, or a first visit has no defined behavior.";
+      if (cx.shots.length) {
+        var unc = miss.filter(function (m) { return !cx.shotHas[m]; });
+        why += unc.length ? " None of the attached file names (" + namesShort(cx.shots) + ") suggests " + orJoin(unc) + " frames." : " The attached file names suggest frames for these states, so check that they match this list.";
+      } else why += " No frames are attached to check against.";
+      var fix = (a ? "Disable " + Q(a.label) + " and show a spinner while it runs. " : "Show a loading indicator for slow responses. ") +
+        "Add an inline error with a retry, and keep what the user typed. " +
+        (miss.indexOf("empty") > -1 ? "Design the empty state with one clear next action. " : "") + "Agree the timeout and retry rules with the API team.";
+      return mk("eng", "major", "states", a ? chip(a) : chip(cx.els[0]), trunc(cx.name, 44) + " describes only the happy path: no " + names + " " + noun, why, fix,
+        "What does the user see when the request is slow or fails?",
+        "I'll design " + names + " " + noun + " and keep entered data. I need the API's timeout and error codes to write the messages.",
+        "Design: add " + miss.join(", ") + " states to Figma. Eng: share the timeout and error contract.");
+    },
+    function (cx) {
+      if (!cx.ai) return null;
+      var e = cx.firstMatch(RX.ai) || cx.els[0];
+      return mk("eng", "major", "ai", e ? chip(e) : scr(cx),
+        "The " + cx.aiWord + " shows an outcome with no way to see what drove it",
+        (cx.pct ? "A " + cx.pct + "% " + cx.aiWord : "An automated " + cx.aiWord) + " says little without the data behind it, and nothing defines what happens when the service behind it is slow or down.",
+        "Show the underlying values next to the result and explain it in a tooltip or help link. Define the fallback when the service is unavailable, and confirm that the score and its inputs arrive in the same API response.",
+        "Can the screen get the result and the data behind it in one call?",
+        "The card is a placeholder for that data. The goal is to let the user check the result without leaving the screen. What does the response look like today?",
+        "Design + Eng: align on the payload before handoff.");
+    },
+    function (cx) {
+      var a = cx.act;
+      if (!a || !(cx.dest || cx.approve || cx.fin)) return null;
+      var core = "a double-click, a retry after a timeout, or a second person opening the same record will submit the action again, and nothing on screen prevents it.";
+      var why = cx.volN ? "With " + cx.volN + "+ " + cx.volNoun + " a day, " + core : cap(core);
+      return mk("eng", "major", "concurrency", chip(a), Q(a.label) + " can fire twice or collide with another user's action", why,
+        "Disable the button after the first click, send an idempotency key with the request, and check a record version before saving. If the record changed, show \u201cThis record changed since you opened it. Reload to continue.\u201d and keep the user's input.",
+        "What stops two people acting on the same record?",
+        "The button disables on submit and the request carries a version check, so the second action gets a clear message instead of a silent overwrite. Can the API support that?",
+        "Eng: confirm versioning or idempotency support. Design: add the stale-record message.");
+    },
+    function (cx) {
+      var t = cx.firstKind("table");
+      if (!t) return null;
+      var noun = (t.head.match(/table|grid|queue|feed|inbox|rows?/i) || ["list"])[0].toLowerCase();
+      return mk("eng", "major", "table", chip(t), "The " + noun + " has no plan for large data sets",
+        "Nothing says how many rows to expect, how they page, sort, or filter, or what shows when there are none.",
+        "Use server-side pagination with a stated page size, a sticky header, and sortable columns for the fields people scan by. Design the empty state, and get the p95 row count from Engineering before choosing between pages and infinite scroll.",
+        "How many rows will this load, and how fast?",
+        "I'll design pagination and an empty state. I need the expected row count and the API's response time at that size.",
+        "Eng: share the p95 row count and latency. Design: add paging and empty states.");
+    },
+    function (cx) {
+      var u = cx.firstKind("upload");
+      if (!u) return null;
+      return mk("eng", "major", "upload", chip(u), "The " + trunc(u.head.toLowerCase(), 28) + " has no limits, progress, or failure states",
+        "A file control without stated size and type limits, progress, and a cancel leaves people guessing when a large or wrong file fails.",
+        "State the accepted types and size next to the control, show progress with a cancel, and name the reason when a file is rejected. Agree on scanning and storage rules with Engineering.",
+        "What happens with a 200 MB file or the wrong type?",
+        "The limits are shown up front and a rejected file gets a specific reason. Scanning and storage rules come from you.",
+        "Eng: confirm limits and scanning. Design: add progress and rejection states.");
+    },
+    function (cx) {
+      var s = cx.els.filter(function (e) { return /search/i.test(e.raw); })[0];
+      if (!s) return null;
+      return mk("eng", "minor", "search", chip(s), "The search has no plan for slow or empty results",
+        "Typing in a search box triggers requests, but nothing defines the wait before searching, a loading indicator, or what shows when nothing matches.",
+        "Wait about 300 ms after typing before searching, show a loading state in the results area, and write a no-results message that suggests what to try next.",
+        "How often does search hit the API?",
+        "Searches wait about 300 ms after typing, and the results area shows loading and no-results states. Is that rate acceptable?",
+        "Eng: confirm the rate limit. Design: add the loading and no-results states.");
+    },
+    function (cx) {
+      if (cx.fields.length < 4) return null;
+      return mk("eng", "minor", "validation", chip(cx.fields[0]), cx.fields.length + " fields with no validation rules or draft handling",
+        "The list shows " + cx.fields.length + " inputs but no required markers, formats, or inline messages, and a refresh would lose everything typed.",
+        "Use standard inline validation on blur with specific messages, mark required fields, and keep a draft so a reload or timeout doesn't lose input.",
+        "What are the rules for each field?",
+        "I'll mark required fields and write one inline message per rule. I need the format and length limits from the API.",
+        "Eng: send the field rules. Design: write the inline messages.");
+    },
+    function (cx) {
+      var d = cx.firstKind("dropdown");
+      if (!d) return null;
+      var om = d.raw.match(/\(\s*options?:\s*([^)]+)\)/i), n2 = d.raw.match(/(\d+)\s+options?/i);
+      var n = om ? om[1].split(",").length : n2 ? +n2[1] : 0;
+      return mk("eng", "minor", "dropdown", chip(d), Q(d.label) + " lists fixed choices with no plan for change",
+        (n ? "The " + n + " listed choices look hardcoded." : "The choices look hardcoded.") + " Nothing covers an empty list, a load failure, or how each choice flows to downstream systems.",
+        "Load the options from the backend so they can change without a release, and decide whether an Other choice is needed. Map each choice to its own event in the audit log or workflow queue.",
+        "Who owns this list of options?",
+        "The options come from the backend, and each one maps to its own downstream event. I need the owner and the list's change process.",
+        "Eng: name the owner and the source. Design: add the empty and error states.");
+    },
+    function (cx) {
+      var c = cx.els.filter(function (e) { return e.kinds.card && /\d/.test(e.raw); })[0];
+      if (!c || /updated|as of|refresh/i.test(cx.elText)) return null;
+      return mk("eng", "minor", "stale", chip(c), "The " + (c.head.match(/card|summary|tile|panel|chart|widget/i) || ["figures"])[0].toLowerCase() + " shows numbers with no freshness cue",
+        "Figures on a summary can lag behind the source, and nothing says when they were last updated or how to refresh.",
+        "Add a \u201clast updated\u201d time and a refresh action, and define what shows when the data can't load.",
+        "How fresh is this data?",
+        "The card shows a last-updated time and a refresh. I need to know how often the source updates.",
+        "Eng: share the refresh interval. Design: add the timestamp and refresh.");
+    },
+    function (cx) {
+      var c = cx.firstMatch(RX.custom);
+      if (!c) return null;
+      return mk("eng", "minor", "custom", chip(c), Q(c.label) + " is a custom component where a standard one may do",
+        "The design system favors standard tables, modals, and inline validation. A custom or animated control adds build and test cost, and new accessibility work.",
+        "Use the standard component unless the custom one removes a documented problem, and write down what it adds. If you keep an animation, let people who reduce motion turn it off.",
+        "Why not use the standard component?",
+        "I'll use the standard one unless there's a documented reason. If we keep this, I'll write down what it adds.",
+        "Design: justify or swap. Eng: estimate the extra build cost.");
+    },
+    function (cx) {
+      var a = cx.act;
+      return mk("eng", "minor", "telemetry", a ? chip(a) : scr(cx), "No events are defined for " + (a ? Q(a.label) : "the main action"),
+        "Without named events for success, failure, and abandonment, nobody can measure whether " + Q(trunc(cx.name, 44)) + " works after release.",
+        "List the events to log (viewed, started, succeeded, failed with a reason) and the properties each carries, before handoff.",
+        "How will we know this works after launch?",
+        "I'll list the events and their properties in the handoff, so the team can chart completion and failures.",
+        "Design: draft the event list. Eng: confirm the logging schema.");
+    },
+    function (cx) {
+      return mk("eng", "minor", "responsive", scr(cx), "Behavior on narrow screens isn't specified",
+        cx.shots.length ? "The attached frames (" + namesShort(cx.shots) + ") are named as single layouts, and nothing says how this reflows on a narrow screen." : "No frames are attached and the list describes a single layout, so narrow-screen behavior is unknown.",
+        "Add a narrow-width frame and say which elements stack, collapse, or scroll.",
+        "What happens on a phone or a narrow window?",
+        "I'll add a narrow-width frame and mark what stacks, collapses, or scrolls.",
+        "Design: add the narrow frame. Eng: confirm the supported breakpoints.");
+    }
+  ],
+  pm: [
+    function (cx) {
+      var o = cx.els.filter(function (e) { return (e.kinds.input || e.kinds.dropdown) && /optional/i.test(e.raw); })[0];
+      if (!o || !(cx.dest || cx.approve || cx.fin)) return null;
+      return mk("pm", "blocker", "optional", chip(o), Q(o.full || o.label) + " is optional on a high-stakes action",
+        "Most people skip an optional field when they're working against a queue, so the action ends up on record with no stated reason. That costs you audit traceability, the metric that matters most here.",
+        "Make the field required for the choices that need justification (about 20 characters minimum) and add a one-line prompt: \u201cWhat did you check, and where?\u201d Keep it optional only for low-risk choices.",
+        "Won't a required field slow people down?",
+        "Only the choices that need justification require it, and the prompt says exactly what to write. The cost is seconds, and it protects audit traceability.",
+        "PM: time 3\u20135 users with and without the field. Design: draft the prompt copy.");
+    },
+    function (cx) {
+      var a = cx.act;
+      if (!a || cx.success) return null;
+      var stakes = cx.dest || cx.approve || cx.fin, lab = Q(a.label);
+      return mk("pm", stakes ? "major" : "minor", "outcome", chip(a), lab + " doesn't say what happens next",
+        (stakes ? "Does it take effect immediately, go to another person, or notify someone? " : "Does it save, send, or publish? ") + "People guess, and wrong guesses cost support time and trust.",
+        "Add one sentence above the buttons that states the result, such as \u201cThis will save your changes and notify the team.\u201d After the action, show a confirmation with a link to the record" + (cx.dest ? ", and an undo window if policy permits." : "."),
+        "What does the user see after they click " + lab + "?",
+        "A one-line outcome above the button and a confirmation after it. That cuts wrong-click recovery, which feeds the error-recovery rate.",
+        "Design: write the copy. PM: confirm the real downstream behavior.");
+    },
+    function (cx) {
+      var a = cx.act;
+      if (!a || !cx.fin || !/\b(pay|buy|purchase|order|subscribe|checkout)\b/i.test(a.raw)) return null;
+      return mk("pm", "major", "payment", chip(a), Q(a.label) + " asks for payment with no summary or trust cues nearby",
+        "People hesitate at the last step when they can't see the total, what's included, and how to get help or a refund.",
+        "Show an order summary with the total and any recurring charge directly above the button, add accepted payment and security cues, and link to refund and support terms.",
+        "Why add more to the payment step?",
+        "Showing the total and the way out right at the button reduces last-step abandonment. I'll measure it against the current flow.",
+        "PM: share the current drop-off at this step. Design: add the summary and cues.");
+    },
+    function (cx) {
+      if (!cx.vol) return null;
+      return mk("pm", "major", "volume", cx.act ? chip(cx.act) : scr(cx),
+        "The flow has no shortcuts for " + (cx.volN ? cx.volN + "+ " + cx.volNoun + " a day" : "high-volume use"),
+        (cx.volN ? "At " + cx.volN + "+ " + cx.volNoun + " a day, each" : "For people who repeat this task all day, each") + " extra click or re-entered choice adds up against the turnaround target.",
+        "Remember the last choice, let Enter submit when the form is valid, and move straight to the next item after a successful action. Measure task completion time before and after.",
+        "How long does one case take, and what is the target?",
+        "I'll prototype remembered choices and keyboard submit, then time them with 3\u20135 users against today's flow.",
+        "PM: provide the current baseline time. Design: prototype the shortcuts.");
+    },
+    function (cx) {
+      var n = cx.fields.length;
+      if (!(n >= 6 || (RX.signup.test(cx.all) && n >= 3))) return null;
+      var su = RX.signup.test(cx.all);
+      return mk("pm", su ? "major" : "minor", "friction", chip(cx.fields[0]), n + " fields stand between the user and the result",
+        "Every extra required field costs completion. " + (su ? "On sign-up and checkout screens this shows up directly in conversion." : "People abandon long forms, and most of these fields can wait."),
+        "Ask only for what the first action needs, use sensible defaults, and move the rest to a later step or a settings page. Show progress if there are several steps.",
+        "Do we really need all " + n + " fields?",
+        "I'll mark which fields the first action can't work without and move the rest later. I need your read on which are required.",
+        "PM: rank the fields. Design: prototype the shorter form.");
+    },
+    function (cx) {
+      var a = cx.act;
+      if (!a || cx.cancelEl || !(cx.kind("modal") || cx.fields.length >= 2)) return null;
+      return mk("pm", "major", "noexit", chip(a), "Nothing lets the user back out of " + Q(trunc(cx.name, 40)),
+        "The list has a primary action but no Cancel, Back, or Close, so a wrong turn has no exit.",
+        "Add a visible Cancel or Close that returns to where the user came from, and keep entered data if they come back.",
+        "How does someone back out?",
+        "A visible Cancel sits next to the primary action and returns to the previous screen without losing input.",
+        "Design: add the exit and the return state.");
+    },
+    function (cx) {
+      if (!cx.ai) return null;
+      var e = cx.firstMatch(RX.ai) || cx.els[0];
+      return mk("pm", "minor", "aiguide", e ? chip(e) : scr(cx), "The " + cx.aiWord + " doesn't tell the user what to do with it",
+        "A number with no guidance leaves people to decide where the line is, and different people will draw it in different places.",
+        "Add plain-language bands such as low, medium, and high, each with a suggested next step, so people don't set their own thresholds.",
+        "What should someone do at " + (cx.pct ? cx.pct + "%" : "a middling score") + "?",
+        "Each band carries a suggested next step, so the decision doesn't depend on who is working the queue.",
+        "PM: agree the bands. Design: add them to the card.");
+    },
+    function (cx) {
+      var c = cx.cancelEl;
+      if (!c || !(c.kinds.link || /text link/i.test(c.raw))) return null;
+      return mk("pm", "minor", "cancel", chip(c), Q(c.label) + " is styled as a text link",
+        (cx.dest || cx.approve || cx.fin ? "On a high-stakes action, backing out should be as easy as going ahead. " : "") + "A text link makes backing out the lowest-priority thing on screen, and it's a small tap target.",
+        "Make it a visible secondary button at the same height as the primary one, and enable the primary button only when the form is valid.",
+        "Why does Cancel need a button?",
+        "A text link is easy to miss and hard to hit. A secondary button gives people a clear way out and meets the 44\u00d744px baseline.",
+        "Design: restyle Cancel as a secondary button.");
+    },
+    function (cx) {
+      if (cx.els.length < 9) return null;
+      return mk("pm", "minor", "scope", scr(cx), cx.els.length + " elements on one screen: which are MVP?",
+        "A screen with " + cx.els.length + " visible elements takes longer to build and test, and each element is something to maintain.",
+        "Rank the elements by whether the main task fails without them. Ship the top group first and put the rest behind a later release.",
+        "What can we cut for the first release?",
+        "I'll rank the elements by whether the task fails without them and mark the ones that can ship later.",
+        "PM: agree the cut line. Design: mark the first-release set.");
+    },
+    function (cx) {
+      return mk("pm", "minor", "kpi", scr(cx), "No success measure is tied to " + Q(trunc(cx.name, 44)),
+        (cx.goal ? "The goal is stated (" + trunc(cx.goal, 80) + "), but nothing says" : "Nothing says") + " how the team will know it worked.",
+        "Pick one primary metric from task completion time, error-recovery rate, or audit traceability, plus one guardrail metric, and note them in the design file so Engineering can add the events.",
+        "Which metric does this screen move?",
+        "I'll name one primary and one guardrail metric in the file and agree them with you before handoff.",
+        "PM: choose the primary metric. Design: note it in the file.");
+    },
+    function (cx) {
+      if (!cx.user) return mk("pm", "minor", "nouser", scr(cx), "The target user isn't stated",
+        "Without a stated user, nobody can judge whether the language, density, and defaults fit.",
+        "Name the main user, how often they use the screen, and what they already know.",
+        "Who is this for?", "I'll add the user, how often they use it, and what they already know to the brief.", "PM: confirm the primary user. Design: add it to the brief.");
+      if (!cx.goal) return mk("pm", "minor", "nogoal", scr(cx), "The goal isn't stated",
+        "Without a one-sentence goal, reviews drift into opinions about layout.",
+        "Write the goal as one sentence that starts with a verb and names the outcome the user wants.",
+        "What is this screen for?", "I'll write the goal as one sentence and check each element against it.", "PM: confirm the goal. Design: add it to the brief.");
+      return null;
+    },
+    function (cx) {
+      var e = cx.els[0];
+      return mk("pm", "minor", "copy", e ? chip(e) : scr(cx), "Labels haven't been checked against how users talk",
+        "Labels like " + (e ? Q(e.label) : Q(cx.name)) + " may not match how " + (cx.user ? trunc(cx.user, 60) : "the user") + " describes this task.",
+        "Test the main labels with two or three real users and use their words.",
+        "Do the labels match the user's words?", "I'll run a quick label check with two or three users before handoff.", "PM: arrange the users. Design: revise the labels.");
+    }
+  ],
+  legal: [
+    function (cx) {
+      var c = cx.firstKind("checkbox");
+      if (!c) return null;
+      var consent = /\b(agree|accept|terms|privacy|consent|marketing|newsletter|subscribe|share|opt)\b/i.test(c.raw);
+      if (consent) {
+        return mk("legal", cx.sensitive || cx.fin || cx.health ? "blocker" : "major", "consent", chip(c), Q(c.label) + " bundles consent into one checkbox",
+          "Consent has to be specific and freely given. A single box covering several purposes, or one that's pre-ticked, won't hold up, and withdrawing should be as easy as agreeing.",
+          "Split each purpose into its own unticked checkbox, link the notice in the label, and show where to withdraw consent later. Record the text the person saw, with a timestamp.",
+          "Is one checkbox enough for consent?",
+          "No, so each purpose gets its own unticked box with a link to the notice, and the text shown is logged with a timestamp.",
+          "Compliance: confirm the purposes and wording. Eng: log the consent text and time.");
+      }
+      var verb = (cx.all.match(/\b(override|approve|delete|remove|reject|submit|send|transfer|pay)\b/i) || ["proceed"])[0].toLowerCase();
+      return mk("legal", cx.dest || cx.approve || cx.fin ? "blocker" : "major", "attest", chip(c), Q(c.label) + " is too vague to carry weight as an attestation",
+        "It doesn't say what was reviewed, doesn't tie to this " + (cx.dest || cx.approve ? "action" : "screen") + ", and can be ticked without thinking.",
+        "Name the scope in the label: what was reviewed, for which record, and the authority to " + verb + ". For example: \u201cI have reviewed the supporting documents for this record and I am authorized to " + verb + ".\u201d Log the box state, timestamp, user ID, and the document versions in the audit entry.",
+        "Is a single checkbox enough to prove review?",
+        "No, so I've made it specific to the record and logged it with user, time, and document versions. If you need more, I can add a document-viewed gate.",
+        "Compliance: confirm the attestation wording. Eng: log the fields.");
+    },
+    function (cx) {
+      var a = cx.destBtn || cx.act;
+      if (!a || !(cx.dest || cx.approve) || cx.audit) return null;
+      return mk("legal", cx.fin || cx.health || cx.approve ? "blocker" : "major", "audit", chip(a), Q(a.label) + " leaves no visible record of who acted and why",
+        "Nothing on screen shows the acting user, their role, or that the action is logged. Many policies require a named approver, and some require a second one above a threshold.",
+        "Show the acting user and role in the header, and record user, time, reason, and before and after values for every action. If policy needs a second approver, change the button to \u201cSubmit for approval\u201d and route it. Ask Compliance to confirm the threshold.",
+        "Does this need a second approver?",
+        "I don't know, and it shouldn't be my call. The flow can switch the primary action to \u201cSubmit for approval\u201d based on the rule and threshold.",
+        "Compliance: provide the threshold policy. Design: build the dual-approval variant.");
+    },
+    function (cx) {
+      var b = cx.destBtn;
+      if (!b || cx.hasConfirm) return null;
+      var perm = /\b(delete|wipe|erase|terminate|revoke|close account)\b/i.test(b.raw);
+      return mk("legal", perm ? "blocker" : "major", "confirm", chip(b), Q(b.label) + " has no confirmation step",
+        "An action like this can't be taken back by someone who clicked by mistake, and the screen doesn't mention an undo or a second step.",
+        "Add a standard confirmation dialog that names the record and what will be lost, with a clear Cancel. For permanent changes, ask for typed confirmation or offer an undo window instead.",
+        "What stops someone from clicking " + Q(b.label) + " by mistake?",
+        "A confirmation dialog names the record and the consequence, and permanent actions need typed confirmation or have an undo window.",
+        "Design: add the dialog and its copy. Compliance: confirm which actions are irreversible.");
+    },
+    function (cx) {
+      var pe = cx.personalEls;
+      if (!pe.length || cx.consent) return null;
+      var sens = cx.sensitive || cx.health;
+      return mk("legal", sens ? "blocker" : "major", "personal", chip(pe[0]),
+        "Personal data is collected with no stated purpose: " + listJoin(pe.slice(0, 3).map(function (e) { return Q(e.label); })),
+        "Nothing on the screen says why this data is needed, who can see it, or how long it's kept" + (sens ? ", and some of it is sensitive." : "."),
+        "Add a one-line purpose under each field and link the privacy notice. Collect only what the task needs, mask sensitive values after entry, and keep them out of logs and analytics events.",
+        "Why do we need " + Q(pe[0].label) + "?",
+        "Each field gets a purpose line and a link to the privacy notice. Tell me which fields can go.",
+        "Compliance: confirm the notice wording and retention. Design: add the purpose lines.");
+    },
+    function (cx) {
+      var d = cx.firstMatch(RX.darkp);
+      if (!d) return null;
+      return mk("legal", "major", "darkpattern", chip(d), Q(d.label) + " uses a pattern regulators flag",
+        "Pre-selected options, urgency copy, and a cancel path that's harder than the sign-up path are all treated as manipulative design.",
+        "Leave optional choices unselected, drop invented urgency, and make cancel as short as sign-up with the same visual weight.",
+        "Is this a dark pattern?", "I'll leave choices unselected, remove invented urgency, and give cancel the same weight as sign-up.", "Compliance: review the copy. Design: rework the flow.");
+    },
+    function (cx) {
+      var issues = [], el = null, e, parts = [];
+      if ((e = cx.colorEl)) { issues.push(Q(e.label) + " needs a 4.5:1 text contrast check (" + cx.colorWord + ") and a defined disabled state"); el = el || e; }
+      var lk = cx.els.filter(function (x) { return x.kinds.link || /text link/i.test(x.raw); })[0];
+      if (lk) { issues.push(Q(lk.label) + " as a text link will be hard to hit, and your baseline is 44\u00d744px"); el = el || lk; }
+      var ic = cx.els.filter(function (x) { return /icon[- ]only|icon button/i.test(x.raw); })[0];
+      if (ic) { issues.push(Q(ic.label) + " is icon-only and needs an accessible name"); el = el || ic; }
+      var ph = cx.els.filter(function (x) { return /placeholder/i.test(x.raw); })[0];
+      if (ph) { issues.push("placeholder text can't stand in for the label on " + Q(ph.label)); el = el || ph; }
+      if (cx.fields.length) { issues.push("every field needs a label a screen reader can read"); el = el || cx.fields[0]; }
+      if (cx.kind("modal")) issues.push("the modal needs focus trapping, a visible focus ring, and focus returning to the trigger on close");
+      if (cx.fields.length) issues.push("errors can't rely on color alone");
+      if (!issues.length) issues.push("each control needs a visible focus ring and a name a screen reader can read");
+      var why = "Against your WCAG 2.2 AA baseline: " + issues.slice(0, 4).join("; ") + ".";
+      if (cx.shots.length) why += " Only file names were reviewed for the attached screens (" + namesShort(cx.shots) + "), so run the contrast checks on the frames themselves.";
+      var order = cx.els.filter(function (x) { return x.kinds.button || x.kinds.input || x.kinds.dropdown || x.kinds.checkbox || x.kinds.link || x.kinds.upload; }).slice(0, 5).map(function (x) { return x.label; });
+      return mk("legal", "major", "a11y", el ? chip(el) : scr(cx), "Likely gaps against your WCAG 2.2 AA baseline", why,
+        "Check each text and control color pair for 4.5:1 contrast, give every control a 44\u00d744px target and a visible focus ring" + (order.length ? ", and set the focus order (" + order.join(", ") + ")" : "") + ". Pair error colors with text or an icon, then run an automated check and a keyboard-only pass before handoff.",
+        "Does it meet WCAG 2.2 AA?",
+        "The contrast values, target sizes, focus order, and labels are specced. I'll run an automated check and a keyboard pass before handoff.",
+        "Design: annotate the accessibility spec. QA: run axe and a keyboard pass.");
+    },
+    function (cx) {
+      if (!cx.ai || !(cx.fin || cx.health || cx.approve || /\b(hir\w*|candidate|eligib\w*|risk|fraud|credit)\b/i.test(cx.all))) return null;
+      var e = cx.firstMatch(RX.ai) || cx.els[0];
+      return mk("legal", "major", "autodecision", e ? chip(e) : scr(cx), "The " + cx.aiWord + " can steer a decision about a person with no explanation on record",
+        "When a model's output feeds a decision about a person, they may be owed reasons, and reviewers need to show that a human made the final call.",
+        "Show the main factors behind the result, and record the model version, the human decision, and the reason for any override. Ask Compliance whether explanation or adverse-action notices apply.",
+        "Can we explain this result to the person it affects?",
+        "The screen shows the main factors, and the record keeps the model version, the human decision, and any override reason.",
+        "Compliance: confirm which notices apply. Eng: log the model version.");
+    },
+    function (cx) {
+      if (!(cx.fin || cx.health) || RX.disclosure.test(cx.elText)) return null;
+      return mk("legal", "major", "disclosure", cx.act ? chip(cx.act) : scr(cx), "No required disclosure near " + (cx.act ? Q(cx.act.label) : "the decision"),
+        cx.fin ? "Screens that show money, credit, or insurance decisions usually need a short disclosure or terms reference at the point of action. None appears in the element list." : "Screens that show clinical information usually need a note on its limits and who to contact. None appears in the element list.",
+        "Add a one-line disclosure with a link to the full text, version-stamped so you can show what was displayed on a given date. Ask Compliance which wording applies.",
+        "Which disclosure applies here?",
+        "I'll leave a slot for a one-line disclosure with a link. I need the approved wording from you.",
+        "Compliance: supply the wording. Design: add the slot and the link.");
+    },
+    function (cx) {
+      return mk("legal", "minor", "logging", scr(cx), "What " + Q(trunc(cx.name, 36)) + " logs, and for how long, isn't stated",
+        "Event logs and analytics can capture the values people enter. Nothing says what is stored, who can read it, or when it's deleted.",
+        "List the fields that are logged, mask personal or sensitive values, and agree a retention period with Compliance before launch.",
+        "What do we keep, and for how long?",
+        "I'll list what is logged and mask personal values. I need the retention period from you.",
+        "Compliance: set the retention period. Eng: confirm what is logged.");
+    }
+  ]
+};
+
+function pickTop(c) {
+  var rank = { blocker: 0, major: 1, minor: 2 };
+  return c.map(function (x, i) { return { x: x, i: i }; })
+    .sort(function (a, b) { return rank[a.x.sev] - rank[b.x.sev] || a.i - b.i; })
+    .slice(0, 3).map(function (o) { return o.x; });
+}
+
+function generateReview(f, names) {
+  names = names || [];
+  var cx = buildCx(f, names), items = [], sheet = [];
+  ["eng", "pm", "legal"].forEach(function (p) {
+    var cands = [];
+    RULES[p].forEach(function (fn) { var c = fn(cx); if (c) cands.push(c); });
+    var top3 = pickTop(cands), must = p === "legal" ? "a11y" : p === "eng" ? "states" : "";
+    if (must && !top3.some(function (c) { return c.key === must; })) {
+      var mc = cands.filter(function (c) { return c.key === must; })[0], lastC = top3[top3.length - 1];
+      if (mc && lastC && lastC.sev !== "blocker") { top3[top3.length - 1] = mc; top3 = top3.sort(function (a, b) { return { blocker: 0, major: 1, minor: 2 }[a.sev] - { blocker: 0, major: 1, minor: 2 }[b.sev]; }); }
+    }
+    top3.forEach(function (c, i) {
+      items.push({ id: p + (i + 1), r: p, sev: c.sev, el: c.el, title: c.title, why: c.why, fix: c.fix });
+      sheet.push({ p: p, who: WHO[p], q: c.q, a: c.a, next: c.next });
+    });
+  });
+  var fp = hashStr([f.name, f.goal, f.user, f.elements, names.join("|")].join("\u0001"));
+  var disp = "#SR-" + (1000 + fp % 9000);
+  var top = items.filter(function (i) { return i.sev === "blocker"; })[0] || items.filter(function (i) { return i.sev === "major"; })[0] || items[0];
+  var ts = typeSummary(cx);
+  return {
+    id: "rv-" + fp.toString(36), kind: "review", displayId: disp, saved: false, created: Date.now(),
+    name: trunc(f.name, 60), goal: (f.goal || "").trim(), user: (f.user || "").trim(),
+    cells: [
+      { k: "Review ID", icon: "file", v: disp },
+      { k: "Elements reviewed", icon: "list", v: String(cx.els.length), sub: ts ? "(" + ts + ")" : "" },
+      { k: "Screens attached", icon: "image", v: String(names.length), sub: names.length ? "(" + trunc(names.join(", "), 36) + ")" : "(none attached)" }
+    ],
+    chips: [disp, cx.els.length + (cx.els.length === 1 ? " element" : " elements"), names.length ? names.length + (names.length === 1 ? " screen" : " screens") : "No screens attached"],
+    risk: top.title + " (" + PERSONAS[top.r].name + ")",
+    meta: ["Elements reviewed: " + cx.els.length + " | Attached screens: " + names.length + " (file names only)"],
+    items: items, sheet: sheet
+  };
+}
+
+/* live pre-run checks shown beside the form */
+function signalsFor(f, names) {
+  var cx = buildCx(f, names), out = [];
+  if (!cx.els.length && !(f.name || "").trim()) return out;
+  if (cx.els.length) { var ts = typeSummary(cx); out.push({ l: "ok", t: cx.els.length + (cx.els.length === 1 ? " element" : " elements") + " parsed" + (ts ? ": " + ts : "") }); }
+  else out.push({ l: "info", t: "No elements yet. List one per line." });
+  if (cx.act && (cx.dest || cx.approve || cx.fin)) out.push({ l: "warn", t: "High-stakes action: " + Q(cx.act.label) });
+  if (cx.els.length) {
+    var m = [];
+    if (!cx.hasErr) m.push("error"); if (!cx.hasLoad) m.push("loading"); if (!cx.hasEmpty) m.push("empty");
+    if (m.length) out.push({ l: "warn", t: "Not mentioned yet: " + m.join(", ") + (m.length > 1 ? " states" : " state") });
+  }
+  if (cx.destBtn && !cx.hasConfirm) out.push({ l: "warn", t: "No confirmation step for " + Q(cx.destBtn.label) });
+  if (cx.personalEls.length && !cx.consent) out.push({ l: "warn", t: "Personal data fields: " + listJoin(cx.personalEls.slice(0, 3).map(function (e) { return e.label; })) });
+  var cb = cx.firstKind("checkbox"); if (cb) out.push({ l: "info", t: "Checkbox wording will be checked: " + Q(trunc(cb.label, 40)) });
+  if (cx.ai) out.push({ l: "info", t: "Automated " + cx.aiWord + " detected" });
+  if (cx.vol) out.push({ l: "info", t: "High-volume use detected" + (cx.volN ? ": " + cx.volN + "+ " + cx.volNoun + " a day" : "") });
+  out.push(names.length ? { l: "info", t: names.length + (names.length === 1 ? " screen attached. " : " screens attached. ") + "File names are read; image content is not." } : { l: "info", t: "No screens attached" });
+  return out.slice(0, 9);
+}
+
 
 /* ---------- helpers ---------- */
-var TICK_KEY = "sos-ticks-v3", FORM_KEY = "sos-form-v3", THEME_KEY = "sos-theme-v3";
+var OLD_TICK_KEY = "sos-ticks-v3", TICK_KEY = "sos-ticks-v4", HIST_KEY = "sos-history-v1", FORM_KEY = "sos-form-v3", THEME_KEY = "sos-theme-v3";
+var MAX_SAVED = 8, MAX_UNSAVED = 5;
 function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 function loadJSON(k, d) { try { var v = lsGet(k); return v ? JSON.parse(v) || d : d; } catch (e) { return d; } }
@@ -596,48 +1198,6 @@ function bulletLines(text) {
   return text.split(/\r?\n/).map(function (l) { return l.replace(/^\s*(?:[-*\u2022]\s+)?/, "").trim(); }).filter(Boolean);
 }
 /* each line is a list of {s, ph, sec} parts, so one template yields both the plain text and the highlighted preview */
-function promptLines(f, names) {
-  function v(k) { return f[k] ? { s: f[k] } : { s: PH[k], ph: true }; }
-  var L = [];
-  function t(s, sec) { L.push([{ s: s, sec: sec }]); }
-  function blank() { L.push([]); }
-  t("Role:", true);
-  t("You are a multi-persona Pre-Review Design Board made up of three senior stakeholders:");
-  t("1. VP of Engineering: focused on system feasibility, API latency, edge cases, empty and error states, pagination, and state management complexity.");
-  t("2. Group Product Manager: focused on business KPIs, MVP scope, conversion drop-offs, onboarding friction, and time-to-market tradeoffs.");
-  t("3. Legal & Compliance Lead: focused on data privacy, explicit consent, audit trails, regulated disclaimers, WCAG 2.2 AA accessibility, and dark patterns.");
-  blank();
-  t("Task:", true);
-  t("Simulate a realistic, direct design review of the screen described below.");
-  blank();
-  t("Rules:", true);
-  t("- Start with a 2-sentence Verdict (Approve / Approve with Conditions / Block) and name the #1 risk blocking ship-readiness.");
-  t("- Skip generic praise. Give the objections each stakeholder would actually raise in a live review meeting.");
-  t("- Each stakeholder raises 2 to 3 specific objections tied to visible elements on the screen (labels, layout, missing states, buttons, tables, or copy).");
-  t("- Pair every objection with a Severity (Blocker / Major / Minor) and a Suggested Fix.");
-  t("- End with a Defense Cheat-Sheet table with these columns: Stakeholder | Likely Question | Ready-to-Use Designer Rationale | Ownership / Next Step.");
-  blank();
-  L.push([{ s: "Screen: ", sec: true }, v("name")]);
-  L.push([{ s: "Goal: ", sec: true }, v("goal")]);
-  L.push([{ s: "User: ", sec: true }, v("user")]);
-  blank();
-  t("Visible UI Elements on Screen:", true);
-  var els = bulletLines(f.elements);
-  if (els.length) els.forEach(function (e) { L.push([{ s: "- " + e }]); });
-  else L.push([{ s: "- " }, { s: PH.elements, ph: true }]);
-  if (names && names.length) {
-    blank();
-    t("Attached Screens:", true);
-    names.forEach(function (n) { L.push([{ s: "- " + n }]); });
-  }
-  blank();
-  t("Run the full Engineering, PM, and Legal pre-review simulation.");
-  return L;
-}
-function promptText(f, names) {
-  return promptLines(f, names).map(function (parts) { return parts.map(function (p) { return p.s; }).join(""); }).join("\n");
-}
-
 /* ---------- small components ---------- */
 function ConfirmButton(p) {
   var st = useState(false), asking = st[0], setAsking = st[1];
@@ -647,7 +1207,7 @@ function ConfirmButton(p) {
     was.current = asking;
   }, [asking]);
   if (!asking) {
-    return html`<button type="button" ref=${ref} className=${"btn " + (p.cls || "")} onClick=${function () { setAsking(true); }}><${I} n=${p.icon} />${p.label}</button>`;
+    return html`<button type="button" ref=${ref} disabled=${!!p.disabled} className=${"btn " + (p.cls || "")} onClick=${function () { setAsking(true); }}><${I} n=${p.icon} />${p.label}</button>`;
   }
   return html`<span className="confirm">${p.question}
     <button type="button" className="btn danger" onClick=${function () { setAsking(false); p.onConfirm(); }}>${p.confirmLabel}</button>
@@ -705,11 +1265,11 @@ function Objection(p) {
   </article>`;
 }
 
-function CheatSheet() {
+function CheatSheet(p) {
   return html`<div className="card tbl" tabIndex="0" role="region" aria-label="Defense cheat-sheet table">
     <table>
       <thead><tr><th scope="col">Stakeholder</th><th scope="col">Likely Question</th><th scope="col">Designer Rationale</th><th scope="col">Next Step</th></tr></thead>
-      <tbody>${SHEET.map(function (r, i) {
+      <tbody>${p.rows.map(function (r, i) {
         var P = PERSONAS[r.p];
         return html`<tr key=${i}>
           <td><span className=${"avatar " + P.cls}><span className="badge-ic"><${I} n=${P.tab} size=${14} /></span>${r.who}</span></td>
@@ -741,24 +1301,34 @@ function App() {
   var s;
   s = useState("dash"); var view = s[0], setView = s[1];
   s = useState("eng"); var tab = s[0], setTab = s[1];
-  s = useState(function () { return loadJSON(TICK_KEY, {}); }); var ticks = s[0], setTicks = s[1];
+  s = useState(function () {
+    var t = loadJSON(TICK_KEY, null);
+    if (t && typeof t === "object") return t;
+    return { sample: loadJSON(OLD_TICK_KEY, {}) };
+  }); var allTicks = s[0], setAllTicks = s[1];
+  s = useState(function () {
+    var h = loadJSON(HIST_KEY, []);
+    return Array.isArray(h) ? h.filter(function (r) { return r && r.id && r.items && r.sheet && r.cells; }).slice(0, MAX_SAVED).map(function (r) { r.saved = true; return r; }) : [];
+  }); var revs = s[0], setRevs = s[1];
+  s = useState("sample"); var activeId = s[0], setActiveId = s[1];
+  s = useState(false); var running = s[0], setRunning = s[1];
+  s = useState(0); var stage = s[0], setStage = s[1];
   s = useState(function () { return document.documentElement.getAttribute("data-theme") === "dark"; }); var dark = s[0], setDark = s[1];
   s = useState(false); var navOpen = s[0], setNavOpen = s[1];
   s = useState(function () { var o = loadJSON(FORM_KEY, {}); return { name: o.name || "", goal: o.goal || "", user: o.user || "", elements: o.elements || "" }; }); var form = s[0], setForm = s[1];
   s = useState({}); var touched = s[0], setTouched = s[1];
   s = useState(false); var attempted = s[0], setAttempted = s[1];
   s = useState(null); var toast = s[0], setToast = s[1];
-  s = useState(false); var copied = s[0], setCopied = s[1];
   s = useState(null); var msg = s[0], setMsg = s[1];
   s = useState("all"); var filter = s[0], setFilter = s[1];
   s = useState(false); var helpOpen = s[0], setHelpOpen = s[1];
   s = useState([]); var shots = s[0], setShots = s[1];
   s = useState([]); var upMsgs = s[0], setUpMsgs = s[1];
   s = useState(false); var dragging = s[0], setDragging = s[1];
-  var shotsRef = useRef([]), idRef = useRef(0);
-  shotsRef.current = shots;
+  var shotsRef = useRef([]), idRef = useRef(0), revsRef = useRef([]), runTimers = useRef([]);
+  shotsRef.current = shots; revsRef.current = revs;
   useEffect(function () {
-    return function () { shotsRef.current.forEach(function (x) { try { URL.revokeObjectURL(x.url); } catch (e) {} }); };
+    return function () { shotsRef.current.forEach(function (x) { try { URL.revokeObjectURL(x.url); } catch (e) {} }); runTimers.current.forEach(clearTimeout); };
   }, []);
   useEffect(function () {
     /* a file dropped outside the zone would make the browser open it and leave the app */
@@ -769,15 +1339,16 @@ function App() {
     window.addEventListener("dragover", over); window.addEventListener("drop", drop);
     return function () { window.removeEventListener("dragover", over); window.removeEventListener("drop", drop); };
   }, []);
-  useEffect(function () {
-    /* bring the "Attached Screens:" list into view in the preview whenever the set of screens changes */
-    if (!shots.length) return;
-    var pre = document.querySelector(".term pre");
-    if (pre) pre.scrollTop = pre.scrollHeight;
-  }, [shots.length]);
-  var toastTimer = useRef(null), copyTimer = useRef(null), helpRef = useRef(null), helpBtn = useRef(null);
+  var toastTimer = useRef(null), helpRef = useRef(null), helpBtn = useRef(null);
 
-  useEffect(function () { lsSet(TICK_KEY, JSON.stringify(ticks)); }, [ticks]);
+  useEffect(function () {
+    var keep = { sample: allTicks.sample || {} };
+    revs.forEach(function (r) { if (r.saved && allTicks[r.id]) keep[r.id] = allTicks[r.id]; });
+    lsSet(TICK_KEY, JSON.stringify(keep));
+  }, [allTicks, revs]);
+  useEffect(function () {
+    lsSet(HIST_KEY, JSON.stringify(revs.filter(function (r) { return r.saved; }).slice(0, MAX_SAVED)));
+  }, [revs]);
   useEffect(function () { lsSet(FORM_KEY, JSON.stringify(form)); }, [form]);
   useEffect(function () { document.documentElement.setAttribute("data-theme", dark ? "dark" : "light"); }, [dark]);
   useEffect(function () {
@@ -800,33 +1371,36 @@ function App() {
     setToast({ t: "Undone", undo: null }); startTimer(1800);
   }
   function toggleTheme() { var n = !dark; setDark(n); lsSet(THEME_KEY, n ? "dark" : "light"); }
+  var sc = activeId === "sample" ? SAMPLE : (revs.filter(function (r) { return r.id === activeId; })[0] || SAMPLE);
+  var items = sc.items, sheet = sc.sheet, ticks = allTicks[sc.id] || {};
+  function setTicksFor(id, n) { setAllTicks(function (a) { var o = Object.assign({}, a); o[id] = n; return o; }); }
   function toggleTick(id) {
-    var prev = ticks, was = !!ticks[id], n = Object.assign({}, ticks);
+    var sid = sc.id, prev = ticks, was = !!ticks[id], n = Object.assign({}, ticks);
     if (was) delete n[id]; else n[id] = 1;
-    setTicks(n);
-    say(was ? "Marked unresolved" : "Marked resolved", function () { setTicks(prev); });
+    setTicksFor(sid, n);
+    say(was ? "Marked unresolved" : "Marked resolved", function () { setTicksFor(sid, prev); });
   }
   function markAll(k) {
-    var prev = ticks, n = Object.assign({}, ticks), c = 0;
-    ITEMS.forEach(function (it) { if (it.r === k && !n[it.id]) { n[it.id] = 1; c++; } });
+    var sid = sc.id, prev = ticks, n = Object.assign({}, ticks), c = 0;
+    items.forEach(function (it) { if (it.r === k && !n[it.id]) { n[it.id] = 1; c++; } });
     if (!c) return;
-    setTicks(n);
-    say("Marked " + c + (c === 1 ? " objection" : " objections") + " resolved", function () { setTicks(prev); });
+    setTicksFor(sid, n);
+    say("Marked " + c + (c === 1 ? " objection" : " objections") + " resolved", function () { setTicksFor(sid, prev); });
   }
   function resetAll() {
-    var prev = ticks;
-    setTicks({}); setFilter("all");
-    say("All progress reset", function () { setTicks(prev); });
+    var sid = sc.id, prev = ticks;
+    setTicksFor(sid, {}); setFilter("all");
+    say("Progress reset for this review", function () { setTicksFor(sid, prev); });
   }
   function go(v) { setView(v); setNavOpen(false); try { window.scrollTo(0, 0); } catch (e) {} }
 
   /* derived review stats */
   var done = 0, open = { blocker: 0, major: 0, minor: 0 }, byP = { eng: [0, 0], pm: [0, 0], legal: [0, 0] };
-  ITEMS.forEach(function (it) {
+  items.forEach(function (it) {
     byP[it.r][1]++;
     if (ticks[it.id]) { done++; byP[it.r][0]++; } else open[it.sev]++;
   });
-  var total = ITEMS.length, pct = Math.round(done / total * 100), openAll = total - done;
+  var total = items.length, pct = Math.round(done / total * 100), openAll = total - done;
   var verdict = open.blocker > 0 ? { t: "BLOCKED", c: "blocker", i: "octX", tone: "rose", g: "rose" }
     : openAll > 0 ? { t: "APPROVE WITH CONDITIONS", c: "major", i: "major", tone: "amber", g: "amber" }
     : { t: "READY TO SHIP", c: "ok", i: "shield", tone: "green", g: "emerald" };
@@ -836,13 +1410,12 @@ function App() {
     var text;
     if (view === "dash") {
       var L = ["# Stakeholder review summary", "",
-        "Screen: Automated Loan Rule Override Modal (#LN-4829)",
-        "Flagged rule: DTI > 45% | AI confidence: 62%",
+        "Screen: " + sc.name + " (" + sc.displayId + ")"].concat(sc.meta, [
         "Verdict: " + verdict.t + " | Ship-readiness: " + pct + "% (" + done + " of " + total + " resolved)",
-        "Blockers remaining: " + open.blocker + " | Open major / minor: " + open.major + " / " + open.minor, ""];
+        "Blockers remaining: " + open.blocker + " | Open major / minor: " + open.major + " / " + open.minor, ""]);
       ["eng", "pm", "legal"].forEach(function (k) {
         L.push("## " + PERSONAS[k].name);
-        ITEMS.filter(function (it) { return it.r === k; }).forEach(function (it) {
+        items.filter(function (it) { return it.r === k; }).forEach(function (it) {
           L.push("- [" + (ticks[it.id] ? "x" : " ") + "] [" + SEV[it.sev].label + "] " + it.title + " (" + it.el + ")");
         });
         L.push("");
@@ -859,9 +1432,9 @@ function App() {
   }
 
   /* new screen review */
-  var missing = FIELDS.filter(function (f) { return !form[f.k].trim(); });
+  var missing = FIELDS.filter(function (f) { return f.req && !form[f.k].trim(); });
   var complete = missing.length === 0;
-  function isBad(k) { return (attempted || touched[k]) && !form[k].trim(); }
+  function isBad(k) { var fd = FIELDS.filter(function (f) { return f.k === k; })[0]; return !!(fd && fd.req) && (attempted || touched[k]) && !form[k].trim(); }
   function setField(k, v) { setForm(function (f) { var n = Object.assign({}, f); n[k] = v; return n; }); }
   function touch(k) { setTouched(function (t) { var n = Object.assign({}, t); n[k] = true; return n; }); }
   function clearShots() {
@@ -870,6 +1443,7 @@ function App() {
   }
   function clearForm() { setForm(Object.assign({}, EMPTY)); setTouched({}); setAttempted(false); setMsg(null); clearShots(); say("Form cleared"); }
   function addFiles(list) {
+    if (running) return;
     var incoming = Array.prototype.slice.call(list || []);
     if (!incoming.length) return;
     var msgs = [], next = shotsRef.current.slice(), before = next.length;
@@ -886,6 +1460,7 @@ function App() {
     if (added) say(added === 1 ? "1 screen attached" : added + " screens attached");
   }
   function removeShot(id) {
+    if (running) return;
     var cur = shotsRef.current, hit = cur.filter(function (x) { return x.id === id; })[0];
     if (!hit) return;
     try { URL.revokeObjectURL(hit.url); } catch (e) {}
@@ -901,22 +1476,59 @@ function App() {
     if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
     if (!dragging) setDragging(true);
   }
-  function copyPrompt() {
+  var STAGES = [
+    { k: "eng", t: "VP of Engineering", d: "States, APIs, edge cases" },
+    { k: "pm", t: "Group PM", d: "Scope, outcomes, metrics" },
+    { k: "legal", t: "Legal & Compliance", d: "Audit, consent, accessibility" }
+  ];
+  function runMissingText() { return "Add " + listJoin(missing.map(function (f) { return SHORT[f.k]; })) + " to run the simulation."; }
+  function runSim() {
+    if (running) return;
     if (!complete) {
       setAttempted(true);
-      setMsg({ c: "warn", t: "Add " + missing.map(function (f) { return SHORT[f.k]; }).join(", ") + " to copy a complete prompt." });
+      setMsg({ c: "warn", t: runMissingText() });
       var el = document.getElementById("f-" + missing[0].k); if (el) el.focus();
       return;
     }
-    copyText(promptText(form, shotNames), function () {
-      setCopied(true); setMsg(null);
-      say("Copied! Paste it into Claude and attach your screenshot.");
-      clearTimeout(copyTimer.current);
-      copyTimer.current = setTimeout(function () { setCopied(false); }, 2400);
-    }, function () {
-      setMsg({ c: "warn", t: "Your browser blocked copying. Select the text in the preview and press Ctrl+C (Cmd+C on Mac)." });
-    });
+    var snap = Object.assign({}, form), names = shotNames.slice();
+    setMsg(null); setRunning(true); setStage(0);
+    runTimers.current.forEach(clearTimeout);
+    runTimers.current = [
+      setTimeout(function () { setStage(1); }, 500),
+      setTimeout(function () { setStage(2); }, 1000),
+      setTimeout(function () { finishRun(snap, names); }, 1500)
+    ];
   }
+  function finishRun(snap, names) {
+    var rv = generateReview(snap, names);
+    var old = revsRef.current.filter(function (r) { return r.id === rv.id; })[0];
+    if (old && old.saved) rv.saved = true;
+    setRevs(function (prev) {
+      var next = [rv].concat(prev.filter(function (r) { return r.id !== rv.id; }));
+      var u = 0;
+      return next.filter(function (r) { if (r.saved) return true; u += 1; return u <= MAX_UNSAVED; });
+    });
+    setAllTicks(function (a) { var o = Object.assign({}, a); o[rv.id] = {}; return o; });
+    setActiveId(rv.id); setTab("eng"); setFilter("all"); setView("dash"); setRunning(false); setStage(0); setNavOpen(false);
+    try { window.scrollTo(0, 0); } catch (e) {}
+    var blockers = rv.items.filter(function (i) { return i.sev === "blocker"; }).length;
+    say("Review ready: " + rv.items.length + " objections, " + blockers + (blockers === 1 ? " blocker" : " blockers"));
+    runTimers.current.push(setTimeout(function () { var t = document.getElementById("scn-title"); if (t) t.focus(); }, 80));
+  }
+  function saveActive() {
+    if (sc.kind !== "review" || sc.saved) return;
+    if (revs.filter(function (r) { return r.saved; }).length >= MAX_SAVED) { say("History holds " + MAX_SAVED + " reviews. Remove one to save this."); return; }
+    setRevs(function (prev) { return prev.map(function (r) { return r.id === sc.id ? Object.assign({}, r, { saved: true }) : r; }); });
+    say("Saved to history. It will be here next time you open the app.");
+  }
+  function removeActive() {
+    if (sc.kind !== "review") return;
+    var prevRevs = revs, prevId = activeId, rid = sc.id;
+    setRevs(function (prev) { return prev.filter(function (r) { return r.id !== rid; }); });
+    setActiveId("sample");
+    say("Removed from history. Showing the sample.", function () { setRevs(prevRevs); setActiveId(prevId); });
+  }
+  function pickScenario(id) { setActiveId(id); setTab("eng"); setFilter("all"); }
 
   function onTabKey(e) {
     var i = ORDER.indexOf(tab);
@@ -964,12 +1576,45 @@ function App() {
     </div>
   </section>`;
 
+  var isRev = sc.kind === "review";
+  var kindPill = !isRev ? { c: "minor", i: "file", t: "Sample" } : sc.saved ? { c: "ok", i: "bookmarkCheck", t: "Saved" } : { c: "major", i: "sparkles", t: "Generated, not saved" };
+  function revLabel(r) {
+    var d = 0, t = r.items.length, tk = allTicks[r.id] || {};
+    r.items.forEach(function (it) { if (tk[it.id]) d++; });
+    return r.name + " \u00b7 " + r.displayId + " \u00b7 " + d + "/" + t + " resolved" + (r.saved ? "" : " (unsaved)");
+  }
   var banner = html`<section className="card banner" aria-label="Scenario context">
     <${Layers} keys=${["soft"]} on="soft" /><${Deco} kind="arcs" id="b1" />
-    <div className="cell"><span className="k"><${I} n="file" size=${14} />Application ID</span><span className="v">#LN-4829</span></div>
-    <div className="cell"><span className="k"><${I} n="blocker" size=${14} />Flagged rule</span><span className="v">${"DTI > 45%"}<small>Debt-to-income</small></span></div>
-    <div className="cell"><span className="k"><${I} n="gauge" size=${14} />AI confidence</span><span className="v">62%<small>Low</small></span>
-      <div className="meter" role="progressbar" aria-label="AI confidence" aria-valuemin="0" aria-valuemax="100" aria-valuenow="62"><span style=${{ width: "62%" }}></span></div></div>
+    <div className="bn-top">
+      <div className="bn-id">
+        <div className="bn-line"><h2 id="scn-title" tabIndex="-1">${sc.name}</h2><span className=${"pill " + kindPill.c}><${I} n=${kindPill.i} size=${14} />${kindPill.t}</span></div>
+        ${sc.goal ? html`<p className="bn-goal">${sc.goal}</p>` : null}
+        <p className="bn-risk"><${I} n="blocker" size=${15} /><span><b>Top risk:</b> ${sc.risk}</span></p>
+      </div>
+      <div className="bn-tools">
+        <div className="bn-sel">
+          <label htmlFor="scn-select"><${I} n="history" size=${14} />Scenario</label>
+          <select id="scn-select" value=${activeId} onChange=${function (e) { pickScenario(e.target.value); }}>
+            <option value="sample">${"Sample \u00b7 " + SAMPLE.name + " \u00b7 " + SAMPLE.displayId}</option>
+            ${revs.map(function (r) { return html`<option key=${r.id} value=${r.id}>${revLabel(r)}</option>`; })}
+          </select>
+        </div>
+        <div className="bn-btns">
+          ${isRev && !sc.saved ? html`<button type="button" className="btn" onClick=${saveActive}><${I} n="bookmarkPlus" />Save to History</button>` : null}
+          ${isRev && sc.saved ? html`<button type="button" className="btn ghost" onClick=${removeActive}><${I} n="trash" />Remove from history</button>` : null}
+          ${isRev ? html`<button type="button" className="btn ghost" onClick=${function () { pickScenario("sample"); }}><${I} n="back" />Switch back to Sample (${SAMPLE.displayId})</button>` : null}
+          ${!isRev && revs.length ? html`<button type="button" className="btn ghost" onClick=${function () { pickScenario(revs[0].id); }}><${I} n="history" />View latest review</button>` : null}
+          ${!isRev && !revs.length ? html`<button type="button" className="btn ghost" onClick=${function () { go("new"); }}><${I} n="newScreen" />Review your own screen</button>` : null}
+        </div>
+      </div>
+    </div>
+    <div className="bn-cells">
+      ${sc.cells.map(function (c) {
+        return html`<div className="cell" key=${c.k}><span className="k"><${I} n=${c.icon} size=${14} />${c.k}</span>
+          <span className="v">${c.v}${c.sub ? html`<small>${c.sub}</small>` : null}</span>
+          ${c.meter ? html`<div className="meter" role="progressbar" aria-label=${c.k} aria-valuemin="0" aria-valuemax="100" aria-valuenow=${c.meter}><span style=${{ width: c.meter + "%" }}></span></div>` : null}</div>`;
+      })}
+    </div>
   </section>`;
 
   var ptabs = html`<div className="ptabs" role="tablist" aria-label="Reviewer" onKeyDown=${onTabKey}>
@@ -988,18 +1633,18 @@ function App() {
     panel = html`<div className="list"><div className="card phead" style=${{ "--p-grad": "var(--accent)" }}>
       <span className="badge-ic" style=${{ "--tint": "var(--nav-bg)", "--tc": "var(--nav-fg)", width: "40px", height: "40px", borderRadius: "11px" }}><${I} n="sheet" size=${20} /></span>
       <div className="grow"><h2>Defense Cheat-Sheet</h2><p>What each reviewer will ask in the room, and what to say back.</p></div></div>
-      <${CheatSheet} /></div>`;
+      <${CheatSheet} rows=${sheet} /></div>`;
   } else {
     var P = PERSONAS[tab];
-    var items = ITEMS.filter(function (it) { return it.r === tab; });
-    var openInTab = items.filter(function (it) { return !ticks[it.id]; }).length;
-    var blockersInTab = items.filter(function (it) { return it.sev === "blocker"; }).length;
-    var shown = items.filter(function (it) {
+    var tabItems = items.filter(function (it) { return it.r === tab; });
+    var openInTab = tabItems.filter(function (it) { return !ticks[it.id]; }).length;
+    var blockersInTab = tabItems.filter(function (it) { return it.sev === "blocker"; }).length;
+    var shown = tabItems.filter(function (it) {
       if (filter === "unresolved") return !ticks[it.id];
       if (filter === "blockers") return it.sev === "blocker";
       return true;
     });
-    var filters = [{ k: "all", l: "All", n: items.length }, { k: "unresolved", l: "Unresolved", n: openInTab }, { k: "blockers", l: "Blockers only", n: blockersInTab }];
+    var filters = [{ k: "all", l: "All", n: tabItems.length }, { k: "unresolved", l: "Unresolved", n: openInTab }, { k: "blockers", l: "Blockers only", n: blockersInTab }];
     panel = html`<div className=${"list " + P.cls}>
       <div className="card phead">
         <span className="badge-ic"><${I} n=${P.head} size=${20} /></span>
@@ -1026,7 +1671,7 @@ function App() {
       ${ptabs}
       <div id="ppanel" role="tabpanel" aria-labelledby=${"ptab-" + tab}>${panel}</div>
     </div>
-    <div className="foot"><span>Ticks save in this browser only.</span>
+    <div className="foot"><span>Ticks and saved reviews stay in this browser only.</span>
       <${ConfirmButton} cls="ghost" icon="reset" label="Reset all" question="Reset all progress?" confirmLabel="Reset" onConfirm=${resetAll} /></div>
   <//>`;
 
@@ -1038,53 +1683,63 @@ function App() {
     <label className=${"dz" + (dragging ? " drag" : "")} onDragEnter=${dzOver} onDragOver=${dzOver}
       onDragLeave=${function (e) { if (!e.currentTarget.contains(e.relatedTarget)) setDragging(false); }}
       onDrop=${function (e) { e.preventDefault(); setDragging(false); addFiles(e.dataTransfer && e.dataTransfer.files); }}>
-      <input id="f-files" className="sr" type="file" multiple accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp" aria-describedby="h-files"
+      <input id="f-files" className="sr" type="file" multiple disabled=${running} accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp" aria-describedby="h-files"
         onChange=${function (e) { addFiles(e.target.files); e.target.value = ""; }} />
       <span className="dz-body">
         <span className="dz-ic"><${I} n="upload" size=${20} /></span>
         <span className="dz-title">${dragging ? "Drop to attach" : html`Drag and drop screens here, or <u>browse</u>`}</span>
-        <span className="dz-hint" id="h-files">PNG, JPG, or WebP. Up to ${MAX_SHOTS} images, 10 MB each. Files stay in your browser and are never uploaded.</span>
+        <span className="dz-hint" id="h-files">PNG, JPG, or WebP. Up to ${MAX_SHOTS} images, 10 MB each. Files stay in your browser. The review uses file names only, not what is in the image.</span>
       </span>
     </label>
     ${shots.length ? html`<ul className="shots" aria-label="Attached screens">${shots.map(function (x) { return html`<${Thumb} key=${x.id} x=${x} onRemove=${removeShot} />`; })}</ul>` : null}
     <div className="up-errs" role="status" aria-live="polite">${upMsgs.map(function (m, i) { return html`<p className="err" key=${i}>${m}</p>`; })}</div>
   </div>`;
-  var lines = promptLines(form, shotNames);
+  var signals = signalsFor(form, shotNames);
+  var runPanel = html`<div className="runp">
+    <div className="run-title"><span className="spin"><${I} n="loader" size=${18} /></span>Analyzing layout against Engineering, PM, and Legal rules...</div>
+    <div className="run-bar" aria-hidden="true"><span></span></div>
+    <ol className="run-steps">${STAGES.map(function (st, i) {
+      var state = i < stage ? "done" : i === stage ? "now" : "wait";
+      return html`<li key=${st.k} className=${"rs " + state}><span className="dot">${state === "done" ? html`<${I} n="check" size=${13} sw=${3} />` : state === "now" ? html`<span className="spin"><${I} n="loader" size=${13} /></span>` : null}</span>
+        <span><b>${st.t}</b><small>${st.d}</small></span></li>`;
+    })}</ol></div>`;
+  var logBody = running ? runPanel : html`<${React.Fragment}>
+    <p className="log-intro">What the simulation will pick up from your input. It reads your text and file names, not the pixels of attached images.</p>
+    ${signals.length ? html`<ul className="sigs" aria-label="Detected so far">${signals.map(function (g, i) {
+      return html`<li key=${i} className=${"sig " + g.l}><${I} n=${g.l === "ok" ? "check" : g.l === "warn" ? "alertCirc" : "minor"} size=${15} /><span>${g.t}</span></li>`;
+    })}</ul>` : html`<p className="log-empty"><${I} n="scan" size=${16} />Start typing to see what the simulation picks up. Load the example to try it.</p>`}
+  <//>`;
   var newView = html`<div className="two">
     <form className="card fcard" noValidate onSubmit=${function (e) { e.preventDefault(); }}>
       <div style=${{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "8px", flexWrap: "wrap" }}>
         <h2>Screen details</h2>
-        <button type="button" className="load" onClick=${function () { setForm(Object.assign({}, EXAMPLE)); setTouched({}); setAttempted(false); setMsg(null); }}>Load example</button>
+        <button type="button" className="load" disabled=${running} onClick=${function () { setForm(Object.assign({}, EXAMPLE)); setTouched({}); setAttempted(false); setMsg(null); }}>Load example</button>
       </div>
-      <p className="lead">Describe the screen as it appears in Figma. The preview updates as you type.</p>
+      <p className="lead">Describe the screen as it appears in Figma, then run the simulation. There is nothing to copy or paste.</p>
       ${FIELDS.map(function (f) {
         var bad = isBad(f.k);
-        var common = { id: "f-" + f.k, value: form[f.k], placeholder: f.ph, "aria-invalid": bad ? "true" : "false", "aria-describedby": bad ? "e-" + f.k : undefined,
+        var common = { id: "f-" + f.k, value: form[f.k], placeholder: f.ph, "aria-invalid": bad ? "true" : "false", "aria-describedby": bad ? "e-" + f.k : undefined, "aria-required": f.req ? "true" : undefined, disabled: running,
           onChange: function (e) { setField(f.k, e.target.value); }, onBlur: function () { touch(f.k); }, autoComplete: "off" };
         var fieldEl = html`<div className="field" key=${f.k}>
-          <label htmlFor=${"f-" + f.k}><${I} n=${f.icon} size=${16} />${f.label}</label>
+          <label htmlFor=${"f-" + f.k}><${I} n=${f.icon} size=${16} />${f.label}<span className="tag">${f.req ? "required" : "optional"}</span></label>
           ${f.area ? html`<textarea ...${common} rows="8"></textarea>` : html`<input type="text" ...${common} />`}
           ${bad ? html`<p className="err" id=${"e-" + f.k}>${f.err}</p>` : null}
         </div>`;
         if (f.k !== "elements") return fieldEl;
         return html`<${React.Fragment} key=${f.k}>${uploader}${fieldEl}<//>`;
       })}
-      <div className="note"><${I} n="minor" size=${16} /><span>Use the exact labels and copy from your Figma frame. Reviewers can only object to what the prompt describes.</span></div>
+      <div className="note"><${I} n="minor" size=${16} /><span>Use the exact labels and copy from your Figma frame. The simulation can only flag what you list here, and it runs in your browser.</span></div>
     </form>
-    <section className="term" aria-label="Prompt preview">
-      <div className="term-bar"><span className="dots" aria-hidden="true"><i></i><i></i><i></i></span><${I} n="term" size=${14} /><span>prompt-for-claude.txt</span></div>
-      <div className="pre-wrap"><pre tabIndex="0" aria-label="Generated prompt text">${lines.map(function (parts, i) {
-        return html`<span key=${i}>${parts.map(function (p, j) {
-          return html`<span key=${j} className=${p.ph ? "ph" : p.sec ? "sec" : ""}>${p.s}</span>`;
-        })}${"\n"}</span>`;
-      })}</pre></div>
-      ${shots.length ? html`<div className="attach-note"><${I} n="image" size=${15} /><span>${shots.length === 1 ? "Drag this same image file" : "Drag these same " + shots.length + " image files"} into Claude alongside the pasted prompt. The prompt lists the file names only, so Claude needs the images attached too.</span></div>` : null}
-      <div className=${"helper" + (complete ? " ok" : "")} aria-live="polite"><${I} n=${complete ? "check" : "minor"} size=${15} />${complete ? "All four fields are filled in. Ready to copy." : "Add " + missing.map(function (f) { return SHORT[f.k]; }).join(", ") + " to enable copying."}</div>
+    <section className="term" aria-label="Live analysis" aria-busy=${running}>
+      <div className="term-bar"><span className="dots" aria-hidden="true"><i></i><i></i><i></i></span><${I} n="term" size=${14} /><span>live-analysis.log</span></div>
+      <div className="pre-wrap"><div className="log" tabIndex="0" aria-label="Live analysis of your input">${logBody}</div></div>
+      <div className=${"helper" + (complete ? " ok" : "")} aria-live="polite"><${I} n=${complete ? "check" : "minor"} size=${15} />${complete ? "Ready to run. The review opens on the Simulation Dashboard." : runMissingText()}</div>
       <div className=${"msg " + (msg ? msg.c : "")} role="status" aria-live="polite">${msg ? msg.t : ""}</div>
       <div className="term-actions">
-        <button type="button" className=${"btn primary" + (complete ? "" : " is-disabled")} aria-disabled=${!complete} onClick=${copyPrompt}><${I} n=${copied ? "check" : "copy"} />${copied ? "Copied" : "Copy Prompt"}</button>
-        <${ConfirmButton} cls="ghost" icon="reset" label="Reset" question="Clear the form and attached screens?" confirmLabel="Reset" onConfirm=${clearForm} />
+        <button type="button" className=${"btn primary" + (complete && !running ? "" : " is-disabled")} aria-disabled=${!complete || running} onClick=${runSim}>${running ? html`<span className="spin"><${I} n="loader" /></span>Analyzing...` : html`<${I} n="sparkles" />Run Stakeholder Simulation`}</button>
+        <${ConfirmButton} cls="ghost" icon="reset" label="Reset" disabled=${running} question="Clear the form and attached screens?" confirmLabel="Reset" onConfirm=${clearForm} />
       </div>
+      <div className="sr" role="status" aria-live="polite">${running ? "Analyzing layout against Engineering, PM, and Legal rules..." : ""}</div>
     </section>
   </div>`;
 
@@ -1102,10 +1757,10 @@ function App() {
           return html`<button key=${n.k} type="button" aria-current=${view === n.k ? "page" : undefined} onClick=${function () { go(n.k); }}><${I} n=${n.i} size=${18} />${n.l}</button>`;
         })}
       </nav>
-      <button type="button" className="scenario" onClick=${function () { go("dash"); }} aria-label=${"Active scenario, application LN-4829, " + done + " of " + total + " resolved"}>
+      <button type="button" className="scenario" onClick=${function () { go("dash"); }} aria-label=${"Active scenario, " + sc.name + ", " + sc.displayId + ", " + done + " of " + total + " resolved"}>
         <div className="k"><${I} n="crosshair" size=${13} />Active scenario</div>
-        <div className="n">Automated Loan Rule Override Modal</div>
-        <div className="id mono">#LN-4829</div>
+        <div className="n">${sc.name}</div>
+        <div className="id mono">${sc.displayId}</div>
         <div className="mini"><span style=${{ width: pct + "%" }}></span></div>
         <div className="cnt mono">${done}/${total} resolved</div>
       </button>
@@ -1120,11 +1775,11 @@ function App() {
             ${helpOpen ? html`<div className="pop" id="help-pop" role="region" aria-label="How to use this simulator">
               <h2><${I} n="help" size=${16} />How to use this simulator</h2>
               <ol>
-                <li>Check the scenario bar to see which screen is under review.</li>
+                <li>Check the scenario banner to see which screen is under review. Use the Scenario menu to compare reviews.</li>
                 <li>Open each reviewer tab and read what they would push back on.</li>
                 <li>Fix the issue in your design, then tick Mark resolved. Undo stays on screen for a few seconds.</li>
                 <li>Watch the score and verdict. Blockers have to reach zero first.</li>
-                <li>Use New Screen Review to build a prompt for your own screen, then paste it into Claude with your screenshot.</li>
+                <li>Use New Screen Review to describe your own screen and click Run Stakeholder Simulation. The result replaces the dashboard, and the sample is one click away.</li>
               </ol>
               <p className="tip">Arrow keys move between tabs. Escape closes this panel.</p>
             </div>` : null}
@@ -1137,7 +1792,7 @@ function App() {
           </button>
         </div>
         ${view === "dash" ? html`<div className="ctx" aria-label="Scenario context"><span className="lbl">Reviewing</span>
-          <span className="chip mono">#LN-4829</span><span className="chip mono">${"DTI > 45%"}</span><span className="chip mono">62% AI confidence</span></div>` : null}
+          ${sc.chips.map(function (c) { return html`<span key=${c} className="chip mono">${c}</span>`; })}</div>` : null}
       </header>
       <main className="page">
         ${view === "dash" ? dashView : newView}
